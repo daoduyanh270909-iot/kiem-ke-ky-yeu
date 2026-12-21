@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kiểm kê đồ kỷ yếu - Quản trị</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -14,7 +17,12 @@
         <div class="brand-sub">Trang kiểm kê &amp; quản lý mã QR theo nhóm</div>
       </div>
       <div class="header-actions">
-        <button class="btn btn-primary" id="btn-add-group" type="button">+ Thêm nhóm</button>
+        <button class="btn btn-primary" id="btn-add-group" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          Thêm nhóm
+        </button>
         <button class="btn" id="btn-import" type="button">Nhập hàng loạt</button>
         <a class="btn" href="/api/admin/export.csv" id="btn-export">Xuất CSV</a>
         <button class="btn" id="btn-settings" type="button">Cài đặt</button>
@@ -27,18 +35,22 @@
       <div class="stat-card">
         <div class="stat-label">Tổng thành viên</div>
         <div class="stat-value" id="stat-total">0</div>
+        <div class="stat-sub" id="stat-total-sub">0 nhóm</div>
       </div>
       <div class="stat-card stat-received">
         <div class="stat-label">Đã nhận</div>
         <div class="stat-value" id="stat-received">0</div>
+        <div class="stat-sub" id="stat-received-sub">0% tổng số</div>
       </div>
       <div class="stat-card stat-holding">
         <div class="stat-label">Đang giữ (chưa trả)</div>
         <div class="stat-value" id="stat-holding">0</div>
+        <div class="stat-sub" id="stat-holding-sub">Chưa phát đồ</div>
       </div>
       <div class="stat-card stat-returned">
         <div class="stat-label">Đã trả</div>
         <div class="stat-value" id="stat-returned">0</div>
+        <div class="stat-sub" id="stat-returned-sub">0% tổng số</div>
       </div>
     </section>
 
@@ -46,7 +58,7 @@
       <div>
         <div class="progress-row-head">
           <span>Tiến độ nhận đồ</span>
-          <span id="prog-receive-label">0/0 (0%)</span>
+          <span class="prog-val-receive" id="prog-receive-label">0/0 · 0%</span>
         </div>
         <div class="progress-track">
           <div class="progress-fill receive" id="prog-receive-bar" style="width: 0%"></div>
@@ -55,7 +67,7 @@
       <div>
         <div class="progress-row-head">
           <span>Tiến độ trả đồ</span>
-          <span id="prog-return-label">0/0 (0%)</span>
+          <span class="prog-val-return" id="prog-return-label">0/0 · 0%</span>
         </div>
         <div class="progress-track">
           <div class="progress-fill return" id="prog-return-bar" style="width: 0%"></div>
@@ -65,36 +77,57 @@
 
     <section class="toolbar">
       <div class="search-box">
-        <input type="text" id="search-input" placeholder="Tìm theo tên thành viên, trưởng nhóm, tên nhóm...">
-        <button class="search-clear hidden" id="search-clear" type="button" title="Xoá tìm kiếm">&times;</button>
+        <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="search-input" aria-label="Tìm theo tên thành viên, trưởng nhóm, tên nhóm" placeholder="Tìm theo tên thành viên, trưởng nhóm, tên nhóm...">
+        <button class="search-clear hidden" id="search-clear" type="button" title="Xoá tìm kiếm" aria-label="Xoá tìm kiếm">&times;</button>
       </div>
       <div class="sync-note" id="sync-note">Tự động cập nhật mỗi 5 giây</div>
     </section>
 
-    <section id="groups-container" class="groups-grid"></section>
+    <section id="groups-container" class="groups-grid" aria-label="Danh sách nhóm"></section>
   </main>
 
   <!-- Modal: Thêm nhóm -->
-  <div class="modal-backdrop hidden" id="modal-add-group" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="modal-add-group" role="dialog" aria-modal="true" aria-labelledby="modal-add-group-title">
     <div class="modal">
       <div class="modal-header">
-        <h2>Thêm nhóm mới</h2>
-        <button class="modal-close" data-close="modal-add-group" type="button">&times;</button>
+        <div>
+          <h2 id="modal-add-group-title">Thêm nhóm mới</h2>
+          <div class="modal-sub">Tất cả các trường có dấu * là bắt buộc.</div>
+        </div>
+        <button class="modal-close" data-close="modal-add-group" type="button" aria-label="Đóng">&times;</button>
       </div>
-      <form id="form-add-group">
+      <form id="form-add-group" novalidate>
         <div class="modal-body">
-          <div class="form-group">
-            <label class="form-label" for="add-group-name">Tên nhóm *</label>
-            <input class="form-control" id="add-group-name" required maxlength="120" placeholder="VD: Nhóm 1">
+          <div class="error-summary hidden" id="add-group-error-summary" role="alert" tabindex="-1">
+            <div class="error-summary-title">Chưa thể tạo nhóm. Vui lòng kiểm tra:</div>
+            <ul id="add-group-error-list"></ul>
           </div>
           <div class="form-group">
-            <label class="form-label" for="add-group-leader">Tên trưởng nhóm *</label>
-            <input class="form-control" id="add-group-leader" required maxlength="120" placeholder="VD: Nguyễn Văn A">
+            <label class="form-label" for="add-group-name">Tên nhóm <span class="req-mark" aria-hidden="true">*</span></label>
+            <input class="form-control" id="add-group-name" required maxlength="120" placeholder="VD: Nhóm 1" aria-describedby="err-add-group-name">
+            <p class="field-error hidden" id="err-add-group-name"></p>
           </div>
           <div class="form-group">
-            <div class="form-label" id="add-group-members-label">Danh sách thành viên *</div>
+            <label class="form-label" for="add-group-leader">Tên trưởng nhóm <span class="req-mark" aria-hidden="true">*</span></label>
+            <input class="form-control" id="add-group-leader" required maxlength="120" placeholder="VD: Nguyễn Văn A" aria-describedby="err-add-group-leader">
+            <p class="field-error hidden" id="err-add-group-leader"></p>
+          </div>
+          <div class="form-group">
+            <div class="form-label-row">
+              <span class="form-label" id="add-group-members-label">Danh sách thành viên <span class="req-mark" aria-hidden="true">*</span></span>
+              <span class="sync-note" id="add-group-members-count">1 dòng</span>
+            </div>
             <div class="member-rows" id="add-group-members-list" role="group" aria-labelledby="add-group-members-label"></div>
-            <button class="btn btn-sm member-add-btn" id="btn-add-member-row" type="button">+ Thêm thành viên</button>
+            <button class="btn btn-sm member-add-btn" id="btn-add-member-row" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+              Thêm thành viên
+            </button>
             <div class="form-hint">Nhập từng thành viên theo từng dòng. Có thể thêm/sửa sau trong phần Chi tiết.</div>
           </div>
         </div>
@@ -107,16 +140,16 @@
   </div>
 
   <!-- Modal: Nhập hàng loạt -->
-  <div class="modal-backdrop hidden" id="modal-import" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="modal-import" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
     <div class="modal">
       <div class="modal-header">
-        <h2>Nhập danh sách hàng loạt</h2>
-        <button class="modal-close" data-close="modal-import" type="button">&times;</button>
+        <h2 id="modal-import-title">Nhập danh sách hàng loạt</h2>
+        <button class="modal-close" data-close="modal-import" type="button" aria-label="Đóng">&times;</button>
       </div>
       <form id="form-import">
         <div class="modal-body">
           <div class="form-group">
-            <label class="form-label" for="import-text">Dữ liệu (copy từ Excel/Google Sheets được) *</label>
+            <label class="form-label" for="import-text">Dữ liệu (copy từ Excel/Google Sheets được) <span class="req-mark" aria-hidden="true">*</span></label>
             <textarea class="form-control" id="import-text" required style="min-height: 180px;" placeholder="Nhóm 1, Nguyễn Văn A, x&#10;Nhóm 1, Trần Thị B&#10;Nhóm 2, Lê Văn C, 1&#10;Nhóm 2, Phạm Thị D"></textarea>
             <div class="form-hint">
               Mỗi dòng: <code>Tên nhóm, Họ tên[, x]</code> (dùng dấu phẩy hoặc Tab).
@@ -134,16 +167,16 @@
   </div>
 
   <!-- Modal: Cài đặt -->
-  <div class="modal-backdrop hidden" id="modal-settings" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
     <div class="modal">
       <div class="modal-header">
-        <h2>Cài đặt chung</h2>
-        <button class="modal-close" data-close="modal-settings" type="button">&times;</button>
+        <h2 id="modal-settings-title">Cài đặt chung</h2>
+        <button class="modal-close" data-close="modal-settings" type="button" aria-label="Đóng">&times;</button>
       </div>
       <form id="form-settings">
         <div class="modal-body">
           <div class="form-group">
-            <label class="form-label" for="setting-title">Tiêu đề sự kiện *</label>
+            <label class="form-label" for="setting-title">Tiêu đề sự kiện <span class="req-mark" aria-hidden="true">*</span></label>
             <input class="form-control" id="setting-title" required maxlength="150">
           </div>
           <div class="form-group">
@@ -160,20 +193,24 @@
   </div>
 
   <!-- Modal: QR -->
-  <div class="modal-backdrop hidden" id="modal-qr" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="modal-qr" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="qr-modal-title">Mã QR nhóm</h2>
-        <button class="modal-close" data-close="modal-qr" type="button">&times;</button>
+        <div>
+          <h2 id="qr-modal-title">Mã QR nhóm</h2>
+          <div id="qr-modal-leader" class="modal-sub"></div>
+        </div>
+        <button class="modal-close" data-close="modal-qr" type="button" aria-label="Đóng">&times;</button>
       </div>
       <div class="modal-body qr-display">
-        <div id="qr-modal-leader" class="brand-sub"></div>
-        <img id="qr-modal-img" alt="Mã QR nhóm">
+        <div class="qr-frame">
+          <img id="qr-modal-img" alt="Mã QR nhóm">
+        </div>
         <div class="qr-url-row">
-          <input class="form-control" id="qr-modal-url" readonly>
+          <input class="form-control" id="qr-modal-url" readonly aria-label="Đường dẫn QR">
           <button class="btn" id="btn-copy-qr-url" type="button">Sao chép</button>
         </div>
-        <div class="form-hint" style="margin-top: 8px;">Đưa mã QR này cho trưởng nhóm quét bằng camera điện thoại.</div>
+        <div class="form-hint" style="margin-top: 10px;">Đưa mã QR này cho trưởng nhóm quét bằng camera điện thoại.</div>
       </div>
       <div class="modal-footer">
         <button class="btn" id="btn-qr-fullscreen" type="button">Toàn màn hình</button>
@@ -200,18 +237,18 @@
   </div>
 
   <!-- Modal: Chi tiết nhóm -->
-  <div class="modal-backdrop hidden" id="modal-detail" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="modal-detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <div class="modal modal-lg">
       <div class="modal-header">
-        <h2 id="detail-title">Chi tiết nhóm</h2>
-        <button class="modal-close" data-close="modal-detail" type="button">&times;</button>
+        <div>
+          <h2 id="detail-title">Chi tiết nhóm</h2>
+          <div class="modal-sub" id="detail-leader-text"></div>
+        </div>
+        <button class="modal-close" data-close="modal-detail" type="button" aria-label="Đóng">&times;</button>
       </div>
       <div class="modal-body">
         <div class="detail-top">
-          <div>
-            <div style="font-weight: 600;" id="detail-leader-text"></div>
-            <div class="cell-sub" id="detail-summary-text"></div>
-          </div>
+          <div class="cell-sub tabular" id="detail-summary-text" style="font-size: 0.86rem; color: var(--ink-2); margin-top: 0;"></div>
           <div class="cell-actions">
             <button class="btn btn-sm" id="btn-detail-qr" type="button">Hiện QR</button>
             <button class="btn btn-sm" id="btn-detail-edit-group" type="button">Sửa nhóm</button>
@@ -221,8 +258,8 @@
         </div>
 
         <form class="detail-add-row" id="form-add-member">
-          <input class="form-control" id="detail-new-member" required maxlength="120" placeholder="Thêm thành viên mới (họ tên)...">
-          <button class="btn btn-primary" type="submit">+ Thêm</button>
+          <input class="form-control" id="detail-new-member" required maxlength="120" placeholder="Thêm thành viên mới (họ tên)..." aria-label="Thêm thành viên mới">
+          <button class="btn btn-primary" type="submit">Thêm</button>
         </form>
 
         <div class="table-wrap">
@@ -248,20 +285,20 @@
   </div>
 
   <!-- Modal: Sửa nhóm -->
-  <div class="modal-backdrop hidden" id="modal-edit-group" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden" id="modal-edit-group" role="dialog" aria-modal="true" aria-labelledby="modal-edit-group-title">
     <div class="modal">
       <div class="modal-header">
-        <h2>Sửa thông tin nhóm</h2>
-        <button class="modal-close" data-close="modal-edit-group" type="button">&times;</button>
+        <h2 id="modal-edit-group-title">Sửa thông tin nhóm</h2>
+        <button class="modal-close" data-close="modal-edit-group" type="button" aria-label="Đóng">&times;</button>
       </div>
       <form id="form-edit-group">
         <div class="modal-body">
           <div class="form-group">
-            <label class="form-label" for="edit-group-name">Tên nhóm *</label>
+            <label class="form-label" for="edit-group-name">Tên nhóm <span class="req-mark" aria-hidden="true">*</span></label>
             <input class="form-control" id="edit-group-name" required maxlength="120">
           </div>
           <div class="form-group">
-            <label class="form-label" for="edit-group-leader">Tên trưởng nhóm *</label>
+            <label class="form-label" for="edit-group-leader">Tên trưởng nhóm <span class="req-mark" aria-hidden="true">*</span></label>
             <input class="form-control" id="edit-group-leader" required maxlength="120">
           </div>
         </div>
@@ -273,7 +310,7 @@
     </div>
   </div>
 
-  <div class="toast-container" id="toast-container"></div>
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   <script src="/js/admin.js"></script>
 </body>

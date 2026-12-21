@@ -1,6 +1,7 @@
 (() => {
   const state = {
     groups: [],
+    totalGroups: 0,
     stats: null,
     settings: { eventTitle: 'Kiểm kê đồ kỷ yếu', itemsNote: '' },
     searchQuery: '',
@@ -21,12 +22,23 @@
 
   function statusBadge(status) {
     if (status === 'returned') {
-      return '<span class="badge badge-returned">Đã trả</span>';
+      return `<span class="status-indicator status-returned">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M8.5 12.5l2.3 2.3 4.7-4.8"></path>
+        </svg>Đã trả</span>`;
     }
     if (status === 'holding') {
-      return '<span class="badge badge-holding">Đang giữ</span>';
+      return `<span class="status-indicator status-holding">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"></path>
+        </svg>Đang giữ</span>`;
     }
-    return '<span class="badge badge-not_received">Chưa nhận</span>';
+    return `<span class="status-indicator status-not_received">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+      </svg>Chưa nhận</span>`;
   }
 
   function formatTime(iso) {
@@ -92,30 +104,42 @@
 
     const rPct = pct(stats.received, stats.totalMembers);
     const tPct = pct(stats.returned, stats.totalMembers);
+    document.getElementById('stat-received-sub').textContent = `${rPct}% tổng số`;
+    document.getElementById('stat-returned-sub').textContent = `${tPct}% tổng số`;
+    document.getElementById('stat-holding-sub').textContent =
+      stats.holding > 0
+        ? 'Cần thu hồi'
+        : stats.received > 0
+          ? 'Đã thu hồi đủ'
+          : 'Chưa phát đồ';
     document.getElementById('prog-receive-label').textContent =
-      `${stats.received}/${stats.totalMembers} (${rPct}%)`;
+      `${stats.received}/${stats.totalMembers} · ${rPct}%`;
     document.getElementById('prog-receive-bar').style.width = `${rPct}%`;
     document.getElementById('prog-return-label').textContent =
-      `${stats.returned}/${stats.totalMembers} (${tPct}%)`;
+      `${stats.returned}/${stats.totalMembers} · ${tPct}%`;
     document.getElementById('prog-return-bar').style.width = `${tPct}%`;
   }
 
   function renderGroups(groups) {
     state.groups = groups;
+    if (!state.searchQuery) {
+      state.totalGroups = groups.length;
+    }
+    document.getElementById('stat-total-sub').textContent = `${state.totalGroups} nhóm`;
     const container = document.getElementById('groups-container');
 
     if (!groups.length) {
       if (state.searchQuery) {
         container.innerHTML = `
-          <div class="empty-state" style="grid-column: 1 / -1;">
+          <div class="empty-state">
             <h3>Không tìm thấy kết quả</h3>
             <p>Không có nhóm hoặc thành viên nào khớp với "${escapeHtml(state.searchQuery)}".</p>
           </div>`;
       } else {
         container.innerHTML = `
-          <div class="empty-state" style="grid-column: 1 / -1;">
+          <div class="empty-state">
             <h3>Chưa có nhóm nào</h3>
-            <p>Bấm "+ Thêm nhóm" hoặc "Nhập hàng loạt" để bắt đầu tạo danh sách kiểm kê.</p>
+            <p>Bấm "Thêm nhóm" hoặc "Nhập hàng loạt" để bắt đầu tạo danh sách kiểm kê.</p>
           </div>`;
       }
       return;
@@ -150,13 +174,13 @@
                 <div class="group-name">${escapeHtml(g.name)}</div>
                 <div class="group-leader">${leaderText}</div>
               </div>
-              <span class="group-count-pill">${g.total} người</span>
+              <span class="group-count">${g.total} người</span>
             </div>
             <div class="group-progress">
               <div>
                 <div class="progress-row-head">
                   <span>Nhận đồ</span>
-                  <span>${g.received}/${g.total}</span>
+                  <span class="prog-val-receive">${g.received}/${g.total} · ${recPct}%</span>
                 </div>
                 <div class="progress-track">
                   <div class="progress-fill receive" style="width: ${recPct}%"></div>
@@ -165,7 +189,7 @@
               <div>
                 <div class="progress-row-head">
                   <span>Trả đồ</span>
-                  <span>${g.returned}/${g.total}</span>
+                  <span class="prog-val-return">${g.returned}/${g.total} · ${retPct}%</span>
                 </div>
                 <div class="progress-track">
                   <div class="progress-fill return" style="width: ${retPct}%"></div>
@@ -175,7 +199,7 @@
             ${matchesHtml}
             <div class="group-card-actions">
               <button class="btn btn-sm" type="button" data-action="qr" data-id="${g.id}">Hiện QR</button>
-              <button class="btn btn-sm btn-primary" type="button" data-action="detail" data-id="${g.id}">Chi tiết</button>
+              <button class="btn btn-sm btn-tonal" type="button" data-action="detail" data-id="${g.id}">Chi tiết</button>
             </div>
           </article>
         `;
@@ -204,7 +228,9 @@
         minute: '2-digit',
         second: '2-digit',
       });
-      document.getElementById('sync-note').textContent = `Cập nhật lúc ${now} (tự động mỗi 5s)`;
+      document.getElementById('sync-note').textContent = state.searchQuery
+        ? `Hiển thị ${groups.length}/${state.totalGroups} nhóm · Cập nhật lúc ${now} · tự động 5s`
+        : `${groups.length} nhóm · Cập nhật lúc ${now} · tự động 5s`;
     } catch (err) {
       document.getElementById('sync-note').textContent = `Lỗi cập nhật: ${err.message}`;
     }
@@ -254,33 +280,33 @@
     const received = detail.members.filter((m) => m.receivedAt).length;
     const returned = detail.members.filter((m) => m.returnedAt).length;
     document.getElementById('detail-summary-text').textContent =
-      `Tổng: ${total} • Đã nhận: ${received}/${total} • Đã trả: ${returned}/${total}`;
+      `Tổng ${total} · Đã nhận ${received}/${total} · Đã trả ${returned}/${total}`;
 
     const tbody = document.getElementById('detail-members-body');
     if (!detail.members.length) {
       tbody.innerHTML =
-        '<tr><td colspan="6" style="text-align:center; color:#6b7280; padding:20px;">Nhóm chưa có thành viên nào.</td></tr>';
+        '<tr><td colspan="6" style="text-align:center; color: var(--ink-3); padding: 24px;">Nhóm chưa có thành viên nào.</td></tr>';
       return;
     }
 
     tbody.innerHTML = detail.members
       .map((m, idx) => {
         const recInfo = m.receivedAt
-          ? `${escapeHtml(formatTime(m.receivedAt))}<div class="cell-sub">${escapeHtml(m.receivedBy)} (${m.receivedSource === 'qr' ? 'QR' : 'Admin'})</div>`
+          ? `${escapeHtml(formatTime(m.receivedAt))}<div class="cell-sub">${escapeHtml(m.receivedBy)} · ${m.receivedSource === 'qr' ? 'QR' : 'Admin'}</div>`
           : '<span class="cell-sub">—</span>';
 
         const retInfo = m.returnedAt
-          ? `${escapeHtml(formatTime(m.returnedAt))}<div class="cell-sub">${escapeHtml(m.returnedBy)} (${m.returnedSource === 'qr' ? 'QR' : 'Admin'})</div>`
+          ? `${escapeHtml(formatTime(m.returnedAt))}<div class="cell-sub">${escapeHtml(m.returnedBy)} · ${m.returnedSource === 'qr' ? 'QR' : 'Admin'}</div>`
           : '<span class="cell-sub">—</span>';
 
         const buttons = [];
         if (m.status === 'not_received') {
           buttons.push(
-            `<button class="btn btn-sm btn-primary" type="button" data-maction="receive" data-mid="${m.id}">Đã nhận</button>`
+            `<button class="btn btn-sm btn-primary btn-receive" type="button" data-maction="receive" data-mid="${m.id}">Đã nhận</button>`
           );
         } else if (m.status === 'holding') {
           buttons.push(
-            `<button class="btn btn-sm btn-success" type="button" data-maction="return" data-mid="${m.id}">Đã trả</button>`
+            `<button class="btn btn-sm btn-primary btn-success" type="button" data-maction="return" data-mid="${m.id}">Đã trả</button>`
           );
         }
 
@@ -293,11 +319,11 @@
 
         return `
           <tr>
-            <td>${idx + 1}</td>
+            <td class="cell-num">${idx + 1}</td>
             <td><strong>${escapeHtml(m.fullName)}</strong></td>
             <td>${statusBadge(m.status)}</td>
-            <td>${recInfo}</td>
-            <td>${retInfo}</td>
+            <td class="tabular">${recInfo}</td>
+            <td class="tabular">${retInfo}</td>
             <td><div class="cell-actions">${buttons.join('')}</div></td>
           </tr>
         `;
@@ -333,6 +359,19 @@
     });
   });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const fs = document.getElementById('qr-fs-overlay');
+    if (fs && !fs.classList.contains('hidden')) {
+      fs.classList.add('hidden');
+      return;
+    }
+    const openBackdrops = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
+    if (openBackdrops.length) {
+      openBackdrops[openBackdrops.length - 1].classList.add('hidden');
+    }
+  });
+
   function requireNonEmpty(input, message) {
     const val = input.value.trim();
     if (!val) {
@@ -345,15 +384,54 @@
     return val;
   }
 
+  function setFieldError(input, errEl, message) {
+    if (message) {
+      input.setAttribute('aria-invalid', 'true');
+      errEl.textContent = message;
+      errEl.classList.remove('hidden');
+    } else {
+      input.removeAttribute('aria-invalid');
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+  }
+
+  function clearAddGroupErrors() {
+    const summary = document.getElementById('add-group-error-summary');
+    summary.classList.add('hidden');
+    document.getElementById('add-group-error-list').innerHTML = '';
+    setFieldError(
+      document.getElementById('add-group-name'),
+      document.getElementById('err-add-group-name'),
+      ''
+    );
+    setFieldError(
+      document.getElementById('add-group-leader'),
+      document.getElementById('err-add-group-leader'),
+      ''
+    );
+    document.querySelectorAll('#add-group-members-list .member-row-wrap').forEach((wrap) => {
+      setFieldError(wrap.querySelector('.member-row-input'), wrap.querySelector('.field-error'), '');
+    });
+  }
+
   function syncMemberRows() {
     const list = document.getElementById('add-group-members-list');
-    const rows = Array.from(list.querySelectorAll('.member-row'));
-    rows.forEach((row, idx) => {
-      row.querySelector('.member-row-index').textContent = String(idx + 1);
-      const input = row.querySelector('.member-row-input');
+    const rows = Array.from(list.querySelectorAll('.member-row-wrap'));
+    const countEl = document.getElementById('add-group-members-count');
+    if (countEl) countEl.textContent = `${rows.length} dòng`;
+    rows.forEach((wrap, idx) => {
+      wrap.querySelector('.member-row-index').textContent = String(idx + 1);
+      const input = wrap.querySelector('.member-row-input');
+      const errEl = wrap.querySelector('.field-error');
+      const inputId = `add-member-input-${idx}`;
+      const errId = `err-add-member-${idx}`;
+      input.id = inputId;
+      errEl.id = errId;
+      input.setAttribute('aria-describedby', errId);
       input.setAttribute('aria-label', `Thành viên ${idx + 1}`);
       input.placeholder = idx === 0 ? 'VD: Nguyễn Văn A' : `Họ tên thành viên ${idx + 1}`;
-      const removeBtn = row.querySelector('.member-row-remove');
+      const removeBtn = wrap.querySelector('.member-row-remove');
       removeBtn.setAttribute('aria-label', `Xoá thành viên ${idx + 1}`);
       removeBtn.disabled = rows.length <= 1;
     });
@@ -361,6 +439,9 @@
 
   function addMemberRow(value = '', shouldFocus = false) {
     const list = document.getElementById('add-group-members-list');
+    const wrap = document.createElement('div');
+    wrap.className = 'member-row-wrap';
+
     const row = document.createElement('div');
     row.className = 'member-row';
 
@@ -380,13 +461,17 @@
     removeBtn.title = 'Xoá dòng này';
     removeBtn.textContent = '×';
 
+    const errEl = document.createElement('p');
+    errEl.className = 'field-error member-row-error hidden';
+
     row.append(indexEl, input, removeBtn);
-    list.appendChild(row);
+    wrap.append(row, errEl);
+    list.appendChild(wrap);
     syncMemberRows();
 
     if (shouldFocus) {
       input.focus();
-      input.scrollIntoView({ block: 'nearest' });
+      wrap.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -394,13 +479,45 @@
     const list = document.getElementById('add-group-members-list');
     list.innerHTML = '';
     addMemberRow('', false);
+    clearAddGroupErrors();
   }
 
   document.addEventListener('input', (e) => {
     const target = e.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       target.setCustomValidity('');
+      if (target.value.trim()) {
+        const errId = target.getAttribute('aria-describedby');
+        const errEl = errId ? document.getElementById(errId) : null;
+        if (errEl && errEl.classList.contains('field-error')) {
+          setFieldError(target, errEl, '');
+        }
+      }
     }
+  });
+
+  document.getElementById('add-group-name').addEventListener('blur', (e) => {
+    setFieldError(
+      e.target,
+      document.getElementById('err-add-group-name'),
+      e.target.value.trim() ? '' : 'Vui lòng nhập tên nhóm.'
+    );
+  });
+
+  document.getElementById('add-group-leader').addEventListener('blur', (e) => {
+    setFieldError(
+      e.target,
+      document.getElementById('err-add-group-leader'),
+      e.target.value.trim() ? '' : 'Vui lòng nhập tên trưởng nhóm.'
+    );
+  });
+
+  document.getElementById('add-group-error-list').addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link) return;
+    e.preventDefault();
+    const target = document.getElementById(link.getAttribute('href').slice(1));
+    if (target) target.focus();
   });
 
   document.getElementById('btn-add-member-row').addEventListener('click', () => {
@@ -411,9 +528,9 @@
     const removeBtn = e.target.closest('.member-row-remove');
     if (!removeBtn) return;
     const list = document.getElementById('add-group-members-list');
-    const rows = list.querySelectorAll('.member-row');
+    const rows = list.querySelectorAll('.member-row-wrap');
     if (rows.length <= 1) return;
-    removeBtn.closest('.member-row').remove();
+    removeBtn.closest('.member-row-wrap').remove();
     syncMemberRows();
   });
 
@@ -461,27 +578,61 @@
   // Add group submit
   document.getElementById('form-add-group').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const nameInput = document.getElementById('add-group-name');
-    const leaderInput = document.getElementById('add-group-leader');
-    const name = requireNonEmpty(nameInput, 'Vui lòng nhập tên nhóm');
-    if (name === null) return;
-    const leaderName = requireNonEmpty(leaderInput, 'Vui lòng nhập tên trưởng nhóm');
-    if (leaderName === null) return;
+    const errors = [];
 
-    const memberInputs = Array.from(
-      document.querySelectorAll('#add-group-members-list .member-row-input')
+    const nameInput = document.getElementById('add-group-name');
+    const nameErr = document.getElementById('err-add-group-name');
+    const name = nameInput.value.trim();
+    if (!name) {
+      setFieldError(nameInput, nameErr, 'Vui lòng nhập tên nhóm.');
+      errors.push({ id: nameInput.id, text: 'Nhập tên nhóm' });
+    } else {
+      setFieldError(nameInput, nameErr, '');
+    }
+
+    const leaderInput = document.getElementById('add-group-leader');
+    const leaderErr = document.getElementById('err-add-group-leader');
+    const leaderName = leaderInput.value.trim();
+    if (!leaderName) {
+      setFieldError(leaderInput, leaderErr, 'Vui lòng nhập tên trưởng nhóm.');
+      errors.push({ id: leaderInput.id, text: 'Nhập tên trưởng nhóm' });
+    } else {
+      setFieldError(leaderInput, leaderErr, '');
+    }
+
+    const memberWraps = Array.from(
+      document.querySelectorAll('#add-group-members-list .member-row-wrap')
     );
-    if (!memberInputs.length) {
+    if (!memberWraps.length) {
       addMemberRow('', true);
       return;
     }
 
     const members = [];
-    for (const input of memberInputs) {
-      const val = requireNonEmpty(input, 'Vui lòng nhập họ tên thành viên');
-      if (val === null) return;
-      members.push(val);
+    memberWraps.forEach((wrap, idx) => {
+      const input = wrap.querySelector('.member-row-input');
+      const errEl = wrap.querySelector('.field-error');
+      const val = input.value.trim();
+      if (!val) {
+        setFieldError(input, errEl, `Vui lòng nhập họ tên thành viên ${idx + 1}.`);
+        errors.push({ id: input.id, text: `Nhập họ tên thành viên ${idx + 1}` });
+      } else {
+        setFieldError(input, errEl, '');
+        members.push(val);
+      }
+    });
+
+    const summary = document.getElementById('add-group-error-summary');
+    const errorList = document.getElementById('add-group-error-list');
+    if (errors.length) {
+      errorList.innerHTML = errors
+        .map((er) => `<li><a href="#${escapeHtml(er.id)}">${escapeHtml(er.text)}</a></li>`)
+        .join('');
+      summary.classList.remove('hidden');
+      summary.focus();
+      return;
     }
+    summary.classList.add('hidden');
 
     try {
       await api('/api/admin/groups', {
