@@ -88,13 +88,14 @@
             <input class="form-control" id="add-group-name" required maxlength="120" placeholder="VD: Nhóm 1">
           </div>
           <div class="form-group">
-            <label class="form-label" for="add-group-leader">Tên trưởng nhóm</label>
-            <input class="form-control" id="add-group-leader" maxlength="120" placeholder="VD: Nguyễn Văn A">
+            <label class="form-label" for="add-group-leader">Tên trưởng nhóm *</label>
+            <input class="form-control" id="add-group-leader" required maxlength="120" placeholder="VD: Nguyễn Văn A">
           </div>
           <div class="form-group">
-            <label class="form-label" for="add-group-members">Danh sách thành viên</label>
-            <textarea class="form-control" id="add-group-members" placeholder="Mỗi dòng 1 họ tên&#10;Nguyễn Văn A&#10;Trần Thị B&#10;Lê Văn C"></textarea>
-            <div class="form-hint">Mỗi dòng một người. Có thể thêm/sửa sau trong phần Chi tiết.</div>
+            <div class="form-label" id="add-group-members-label">Danh sách thành viên *</div>
+            <div class="member-rows" id="add-group-members-list" role="group" aria-labelledby="add-group-members-label"></div>
+            <button class="btn btn-sm member-add-btn" id="btn-add-member-row" type="button">+ Thêm thành viên</button>
+            <div class="form-hint">Nhập từng thành viên theo từng dòng. Có thể thêm/sửa sau trong phần Chi tiết.</div>
           </div>
         </div>
         <div class="modal-footer">
@@ -115,8 +116,8 @@
       <form id="form-import">
         <div class="modal-body">
           <div class="form-group">
-            <label class="form-label" for="import-text">Dữ liệu (copy từ Excel/Google Sheets được)</label>
-            <textarea class="form-control" id="import-text" style="min-height: 180px;" placeholder="Nhóm 1, Nguyễn Văn A, x&#10;Nhóm 1, Trần Thị B&#10;Nhóm 2, Lê Văn C, 1&#10;Nhóm 2, Phạm Thị D"></textarea>
+            <label class="form-label" for="import-text">Dữ liệu (copy từ Excel/Google Sheets được) *</label>
+            <textarea class="form-control" id="import-text" required style="min-height: 180px;" placeholder="Nhóm 1, Nguyễn Văn A, x&#10;Nhóm 1, Trần Thị B&#10;Nhóm 2, Lê Văn C, 1&#10;Nhóm 2, Phạm Thị D"></textarea>
             <div class="form-hint">
               Mỗi dòng: <code>Tên nhóm, Họ tên[, x]</code> (dùng dấu phẩy hoặc Tab).
               Thêm <code>x</code> hoặc <code>1</code> ở cột 3 để đánh dấu là trưởng nhóm. Nhóm chưa có sẽ tự được tạo.
@@ -220,7 +221,7 @@
         </div>
 
         <form class="detail-add-row" id="form-add-member">
-          <input class="form-control" id="detail-new-member" maxlength="120" placeholder="Thêm thành viên mới (họ tên)...">
+          <input class="form-control" id="detail-new-member" required maxlength="120" placeholder="Thêm thành viên mới (họ tên)...">
           <button class="btn btn-primary" type="submit">+ Thêm</button>
         </form>
 
@@ -260,8 +261,8 @@
             <input class="form-control" id="edit-group-name" required maxlength="120">
           </div>
           <div class="form-group">
-            <label class="form-label" for="edit-group-leader">Tên trưởng nhóm</label>
-            <input class="form-control" id="edit-group-leader" maxlength="120">
+            <label class="form-label" for="edit-group-leader">Tên trưởng nhóm *</label>
+            <input class="form-control" id="edit-group-leader" required maxlength="120">
           </div>
         </div>
         <div class="modal-footer">

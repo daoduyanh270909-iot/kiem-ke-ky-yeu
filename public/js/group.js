@@ -1,7 +1,6 @@
 (() => {
   const pathParts = window.location.pathname.split('/').filter(Boolean);
   const token = pathParts[1] || '';
-  const STORAGE_KEY = 'kyyeu_confirmed_by';
 
   const state = {
     mode: 'receive', // 'receive' | 'return'
@@ -53,6 +52,7 @@
   function updateSubmitButton() {
     const btn = document.getElementById('btn-submit');
     const count = state.selectedIds.size;
+    const hasLeader = Boolean(state.data && (state.data.group.leaderName || '').trim());
     if (state.mode === 'receive') {
       btn.className = 'btn btn-primary btn-lg';
       btn.textContent = count > 0 ? `Xác nhận NHẬN (${count} người)` : 'Xác nhận NHẬN đồ';
@@ -60,7 +60,7 @@
       btn.className = 'btn btn-success btn-lg';
       btn.textContent = count > 0 ? `Xác nhận TRẢ (${count} người)` : 'Xác nhận TRẢ đồ';
     }
-    btn.disabled = count === 0;
+    btn.disabled = count === 0 || !hasLeader;
   }
 
   function updateToggleAllButton() {
@@ -144,11 +144,9 @@
       noteEl.classList.add('hidden');
     }
 
-    const confirmedInput = document.getElementById('confirmed-by');
-    if (!confirmedInput.value) {
-      const saved = localStorage.getItem(STORAGE_KEY) || '';
-      confirmedInput.value = saved || data.group.leaderName || '';
-    }
+    const leaderName = (data.group.leaderName || '').trim();
+    document.getElementById('confirmed-by-display').textContent =
+      leaderName || 'Chưa đặt trưởng nhóm';
 
     selectAllEligible();
     renderChecklist();
@@ -217,10 +215,9 @@
   });
 
   document.getElementById('btn-submit').addEventListener('click', async () => {
-    const confirmedBy = document.getElementById('confirmed-by').value.trim();
-    if (!confirmedBy) {
-      showFeedback('<div class="alert alert-danger">Vui lòng nhập tên người xác nhận.</div>');
-      document.getElementById('confirmed-by').focus();
+    const leaderName = (state.data?.group?.leaderName || '').trim();
+    if (!leaderName) {
+      showFeedback('<div class="alert alert-danger">Nhóm chưa có thông tin trưởng nhóm để xác nhận.</div>');
       return;
     }
 
@@ -229,8 +226,6 @@
       showFeedback('<div class="alert alert-danger">Vui lòng chọn ít nhất 1 thành viên.</div>');
       return;
     }
-
-    localStorage.setItem(STORAGE_KEY, confirmedBy);
 
     const btn = document.getElementById('btn-submit');
     btn.disabled = true;
@@ -243,7 +238,6 @@
         body: JSON.stringify({
           type: state.mode,
           memberIds,
-          confirmedBy,
         }),
       });
       const data = await res.json();

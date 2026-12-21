@@ -50,12 +50,9 @@ router.post('/g/:token/confirm', (req, res) => {
     return res.status(400).json({ error: 'Loại xác nhận không hợp lệ' });
   }
 
-  if (typeof body.confirmedBy !== 'string' || !body.confirmedBy.trim()) {
-    return res.status(400).json({ error: 'Vui lòng nhập tên người xác nhận' });
-  }
-  const confirmedBy = body.confirmedBy.trim();
-  if (confirmedBy.length > 100) {
-    return res.status(400).json({ error: 'Tên người xác nhận tối đa 100 ký tự' });
+  const confirmedBy = (group.leaderName || '').trim();
+  if (!confirmedBy) {
+    return res.status(400).json({ error: 'Nhóm chưa có tên trưởng nhóm để xác nhận' });
   }
 
   if (!Array.isArray(body.memberIds) || body.memberIds.length === 0) {

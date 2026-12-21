@@ -282,13 +282,6 @@
           buttons.push(
             `<button class="btn btn-sm btn-success" type="button" data-maction="return" data-mid="${m.id}">Đã trả</button>`
           );
-          buttons.push(
-            `<button class="btn btn-sm" type="button" data-maction="undo-receive" data-mid="${m.id}">Hoàn tác nhận</button>`
-          );
-        } else if (m.status === 'returned') {
-          buttons.push(
-            `<button class="btn btn-sm" type="button" data-maction="undo-return" data-mid="${m.id}">Hoàn tác trả</button>`
-          );
         }
 
         buttons.push(
@@ -340,9 +333,94 @@
     });
   });
 
+  function requireNonEmpty(input, message) {
+    const val = input.value.trim();
+    if (!val) {
+      input.setCustomValidity(message);
+      input.reportValidity();
+      input.focus();
+      return null;
+    }
+    input.setCustomValidity('');
+    return val;
+  }
+
+  function syncMemberRows() {
+    const list = document.getElementById('add-group-members-list');
+    const rows = Array.from(list.querySelectorAll('.member-row'));
+    rows.forEach((row, idx) => {
+      row.querySelector('.member-row-index').textContent = String(idx + 1);
+      const input = row.querySelector('.member-row-input');
+      input.setAttribute('aria-label', `Thành viên ${idx + 1}`);
+      input.placeholder = idx === 0 ? 'VD: Nguyễn Văn A' : `Họ tên thành viên ${idx + 1}`;
+      const removeBtn = row.querySelector('.member-row-remove');
+      removeBtn.setAttribute('aria-label', `Xoá thành viên ${idx + 1}`);
+      removeBtn.disabled = rows.length <= 1;
+    });
+  }
+
+  function addMemberRow(value = '', shouldFocus = false) {
+    const list = document.getElementById('add-group-members-list');
+    const row = document.createElement('div');
+    row.className = 'member-row';
+
+    const indexEl = document.createElement('span');
+    indexEl.className = 'member-row-index';
+
+    const input = document.createElement('input');
+    input.className = 'form-control member-row-input';
+    input.type = 'text';
+    input.required = true;
+    input.maxLength = 120;
+    input.value = value;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'btn btn-sm btn-danger-outline member-row-remove';
+    removeBtn.type = 'button';
+    removeBtn.title = 'Xoá dòng này';
+    removeBtn.textContent = '×';
+
+    row.append(indexEl, input, removeBtn);
+    list.appendChild(row);
+    syncMemberRows();
+
+    if (shouldFocus) {
+      input.focus();
+      input.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function resetMemberRows() {
+    const list = document.getElementById('add-group-members-list');
+    list.innerHTML = '';
+    addMemberRow('', false);
+  }
+
+  document.addEventListener('input', (e) => {
+    const target = e.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      target.setCustomValidity('');
+    }
+  });
+
+  document.getElementById('btn-add-member-row').addEventListener('click', () => {
+    addMemberRow('', true);
+  });
+
+  document.getElementById('add-group-members-list').addEventListener('click', (e) => {
+    const removeBtn = e.target.closest('.member-row-remove');
+    if (!removeBtn) return;
+    const list = document.getElementById('add-group-members-list');
+    const rows = list.querySelectorAll('.member-row');
+    if (rows.length <= 1) return;
+    removeBtn.closest('.member-row').remove();
+    syncMemberRows();
+  });
+
   // Header buttons
   document.getElementById('btn-add-group').addEventListener('click', () => {
     document.getElementById('form-add-group').reset();
+    resetMemberRows();
     openModal('modal-add-group');
     document.getElementById('add-group-name').focus();
   });
@@ -383,13 +461,27 @@
   // Add group submit
   document.getElementById('form-add-group').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = document.getElementById('add-group-name').value.trim();
-    const leaderName = document.getElementById('add-group-leader').value.trim();
-    const members = document
-      .getElementById('add-group-members')
-      .value.split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const nameInput = document.getElementById('add-group-name');
+    const leaderInput = document.getElementById('add-group-leader');
+    const name = requireNonEmpty(nameInput, 'Vui lòng nhập tên nhóm');
+    if (name === null) return;
+    const leaderName = requireNonEmpty(leaderInput, 'Vui lòng nhập tên trưởng nhóm');
+    if (leaderName === null) return;
+
+    const memberInputs = Array.from(
+      document.querySelectorAll('#add-group-members-list .member-row-input')
+    );
+    if (!memberInputs.length) {
+      addMemberRow('', true);
+      return;
+    }
+
+    const members = [];
+    for (const input of memberInputs) {
+      const val = requireNonEmpty(input, 'Vui lòng nhập họ tên thành viên');
+      if (val === null) return;
+      members.push(val);
+    }
 
     try {
       await api('/api/admin/groups', {
@@ -407,7 +499,9 @@
   // Bulk import submit
   document.getElementById('form-import').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const text = document.getElementById('import-text').value;
+    const importInput = document.getElementById('import-text');
+    const text = requireNonEmpty(importInput, 'Vui lòng nhập dữ liệu cần thêm');
+    if (text === null) return;
     const resultEl = document.getElementById('import-result');
     resultEl.innerHTML = '';
 
@@ -434,7 +528,11 @@
   // Settings submit
   document.getElementById('form-settings').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const eventTitle = document.getElementById('setting-title').value.trim();
+    const eventTitle = requireNonEmpty(
+      document.getElementById('setting-title'),
+      'Vui lòng nhập tiêu đề sự kiện'
+    );
+    if (eventTitle === null) return;
     const itemsNote = document.getElementById('setting-note').value.trim();
     try {
       const updated = await api('/api/admin/settings', {
@@ -501,8 +599,16 @@
   document.getElementById('form-edit-group').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.currentGroupId) return;
-    const name = document.getElementById('edit-group-name').value.trim();
-    const leaderName = document.getElementById('edit-group-leader').value.trim();
+    const name = requireNonEmpty(
+      document.getElementById('edit-group-name'),
+      'Vui lòng nhập tên nhóm'
+    );
+    if (name === null) return;
+    const leaderName = requireNonEmpty(
+      document.getElementById('edit-group-leader'),
+      'Vui lòng nhập tên trưởng nhóm'
+    );
+    if (leaderName === null) return;
     try {
       await api(`/api/admin/groups/${state.currentGroupId}`, {
         method: 'PUT',
@@ -552,8 +658,8 @@
     e.preventDefault();
     if (!state.currentGroupId) return;
     const input = document.getElementById('detail-new-member');
-    const name = input.value.trim();
-    if (!name) return;
+    const name = requireNonEmpty(input, 'Vui lòng nhập họ tên thành viên');
+    if (name === null) return;
     try {
       await api(`/api/admin/groups/${state.currentGroupId}/members`, {
         method: 'POST',
@@ -589,14 +695,6 @@
           body: JSON.stringify({ type: 'return', confirmedBy: 'Admin' }),
         });
         toast(`Đã đánh dấu trả: ${member.fullName}`, 'success');
-      } else if (action === 'undo-receive') {
-        if (!confirm(`Hoàn tác lượt NHẬN đồ của "${member.fullName}"?`)) return;
-        await api(`/api/admin/members/${memberId}/transactions/receive`, { method: 'DELETE' });
-        toast(`Đã hoàn tác lượt nhận: ${member.fullName}`, 'success');
-      } else if (action === 'undo-return') {
-        if (!confirm(`Hoàn tác lượt TRẢ đồ của "${member.fullName}"?`)) return;
-        await api(`/api/admin/members/${memberId}/transactions/return`, { method: 'DELETE' });
-        toast(`Đã hoàn tác lượt trả: ${member.fullName}`, 'success');
       } else if (action === 'edit') {
         const nextName = prompt('Sửa họ tên thành viên:', member.fullName);
         if (nextName === null) return;
@@ -620,6 +718,7 @@
   });
 
   // Init
+  resetMemberRows();
   (async () => {
     try {
       await loadSettings();

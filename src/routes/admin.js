@@ -183,15 +183,16 @@ router.post('/groups', (req, res) => {
   if (!name) {
     return res.status(400).json({ error: 'Vui lòng nhập tên nhóm' });
   }
+  if (!leaderName) {
+    return res.status(400).json({ error: 'Vui lòng nhập tên trưởng nhóm' });
+  }
 
-  let members = [];
-  if (body.members !== undefined) {
-    if (!Array.isArray(body.members)) {
-      return res.status(400).json({ error: 'Danh sách thành viên không hợp lệ' });
-    }
-    members = body.members
-      .map((m) => cleanStr(m, 120))
-      .filter((m) => m.length > 0);
+  if (!Array.isArray(body.members) || body.members.length === 0) {
+    return res.status(400).json({ error: 'Vui lòng nhập ít nhất 1 thành viên' });
+  }
+  const members = body.members.map((m) => cleanStr(m, 120));
+  if (members.some((m) => !m)) {
+    return res.status(400).json({ error: 'Vui lòng nhập đầy đủ họ tên cho tất cả thành viên' });
   }
 
   const token = createUniqueGroupToken();
@@ -259,6 +260,9 @@ router.put('/groups/:id', (req, res) => {
 
   if (!name) {
     return res.status(400).json({ error: 'Tên nhóm không được để trống' });
+  }
+  if (!leaderName) {
+    return res.status(400).json({ error: 'Tên trưởng nhóm không được để trống' });
   }
 
   db.prepare('UPDATE groups SET name = ?, leader_name = ? WHERE id = ?').run(
@@ -439,41 +443,6 @@ router.post('/members/:id/transactions', (req, res) => {
   ).run(memberId, type, confirmedBy, 'admin');
 
   res.status(201).json({ ok: true, memberId, type });
-});
-
-// Undo transaction (admin)
-router.delete('/members/:id/transactions/:type', (req, res) => {
-  const memberId = parsePositiveInt(req.params.id);
-  if (!memberId) return res.status(400).json({ error: 'ID thành viên không hợp lệ' });
-
-  const type = req.params.type;
-  if (type !== 'receive' && type !== 'return') {
-    return res.status(400).json({ error: 'Loại giao dịch không hợp lệ' });
-  }
-
-  const member = db.prepare('SELECT id FROM members WHERE id = ?').get(memberId);
-  if (!member) return res.status(404).json({ error: 'Không tìm thấy thành viên' });
-
-  if (type === 'receive') {
-    const hasReturn = db
-      .prepare("SELECT id FROM transactions WHERE member_id = ? AND type = 'return'")
-      .get(memberId);
-    if (hasReturn) {
-      return res.status(400).json({
-        error: 'Cần hoàn tác lượt trả trước khi hoàn tác lượt nhận',
-      });
-    }
-  }
-
-  const info = db
-    .prepare('DELETE FROM transactions WHERE member_id = ? AND type = ?')
-    .run(memberId, type);
-
-  if (info.changes === 0) {
-    return res.status(404).json({ error: 'Không tìm thấy giao dịch để hoàn tác' });
-  }
-
-  res.json({ deleted: true, memberId, type });
 });
 
 // Bulk import
