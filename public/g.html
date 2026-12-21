@@ -4,11 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Xác nhận nhận / trả đồ kỷ yếu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <main class="container-narrow">
-    <div id="loading-box" class="leader-card" style="text-align: center;">
+    <div id="loading-box" class="leader-card" style="text-align: center; color: var(--ink-3);">
       Đang tải thông tin nhóm...
     </div>
 
@@ -24,11 +27,11 @@
         <div class="leader-items-note hidden" id="leader-items-note"></div>
       </section>
 
-      <div id="feedback-box"></div>
+      <div id="feedback-box" aria-live="polite"></div>
 
-      <section class="tabs" role="tablist">
-        <button class="tab-btn active" id="tab-receive" type="button" role="tab">Xác nhận NHẬN</button>
-        <button class="tab-btn tab-return" id="tab-return" type="button" role="tab">Xác nhận TRẢ</button>
+      <section class="tabs" role="tablist" aria-label="Loại xác nhận">
+        <button class="tab-btn active" id="tab-receive" type="button" role="tab" aria-selected="true">Xác nhận NHẬN</button>
+        <button class="tab-btn tab-return" id="tab-return" type="button" role="tab" aria-selected="false">Xác nhận TRẢ</button>
       </section>
 
       <section class="leader-card">
@@ -44,7 +47,7 @@
           <div class="form-label">Người xác nhận (trưởng nhóm)</div>
           <div class="confirmed-by-display" id="confirmed-by-display">—</div>
         </div>
-        <button class="btn btn-primary btn-lg" id="btn-submit" type="button">Xác nhận NHẬN đồ</button>
+        <button class="btn btn-primary btn-receive btn-lg" id="btn-submit" type="button">Xác nhận NHẬN đồ</button>
       </section>
     </div>
   </main>

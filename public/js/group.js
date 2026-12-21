@@ -34,9 +34,24 @@
   }
 
   function statusBadge(status) {
-    if (status === 'returned') return '<span class="badge badge-returned">Đã trả</span>';
-    if (status === 'holding') return '<span class="badge badge-holding">Đang giữ</span>';
-    return '<span class="badge badge-not_received">Chưa nhận</span>';
+    if (status === 'returned') {
+      return `<span class="status-indicator status-returned">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M8.5 12.5l2.3 2.3 4.7-4.8"></path>
+        </svg>Đã trả</span>`;
+    }
+    if (status === 'holding') {
+      return `<span class="status-indicator status-holding">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"></path>
+        </svg>Đang giữ</span>`;
+    }
+    return `<span class="status-indicator status-not_received">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+      </svg>Chưa nhận</span>`;
   }
 
   function selectAllEligible() {
@@ -54,10 +69,10 @@
     const count = state.selectedIds.size;
     const hasLeader = Boolean(state.data && (state.data.group.leaderName || '').trim());
     if (state.mode === 'receive') {
-      btn.className = 'btn btn-primary btn-lg';
+      btn.className = 'btn btn-primary btn-receive btn-lg';
       btn.textContent = count > 0 ? `Xác nhận NHẬN (${count} người)` : 'Xác nhận NHẬN đồ';
     } else {
-      btn.className = 'btn btn-success btn-lg';
+      btn.className = 'btn btn-primary btn-success btn-lg';
       btn.textContent = count > 0 ? `Xác nhận TRẢ (${count} người)` : 'Xác nhận TRẢ đồ';
     }
     btn.disabled = count === 0 || !hasLeader;
@@ -87,7 +102,7 @@
     const members = state.data ? state.data.members : [];
     if (!members.length) {
       list.innerHTML =
-        '<div style="text-align:center; color:#6b7280; padding:16px;">Nhóm chưa có thành viên nào.</div>';
+        '<div style="text-align:center; color: var(--ink-3); padding:16px;">Nhóm chưa có thành viên nào.</div>';
       updateToggleAllButton();
       updateSubmitButton();
       return;
@@ -99,7 +114,7 @@
         const checked = eligible && state.selectedIds.has(m.id);
         const reason = disabledReason(m, state.mode);
         return `
-          <label class="check-item ${eligible ? '' : 'disabled'} ${state.mode === 'return' ? 'is-return' : ''}">
+          <label class="check-item ${eligible ? '' : 'disabled'} ${checked ? 'is-checked' : ''} ${state.mode === 'return' ? 'is-return' : ''}">
             <input
               type="checkbox"
               data-id="${m.id}"
@@ -134,7 +149,7 @@
     const received = data.members.filter((m) => m.status !== 'not_received').length;
     const returned = data.members.filter((m) => m.status === 'returned').length;
     document.getElementById('leader-summary').textContent =
-      `Tổng: ${total} người • Đã nhận: ${received}/${total} • Đã trả: ${returned}/${total}`;
+      `${total} người · Đã nhận ${received}/${total} · Đã trả ${returned}/${total}`;
 
     const noteEl = document.getElementById('leader-items-note');
     if (data.itemsNote) {
@@ -183,8 +198,12 @@
 
   function switchTab(mode) {
     state.mode = mode;
-    document.getElementById('tab-receive').classList.toggle('active', mode === 'receive');
-    document.getElementById('tab-return').classList.toggle('active', mode === 'return');
+    const recTab = document.getElementById('tab-receive');
+    const retTab = document.getElementById('tab-return');
+    recTab.classList.toggle('active', mode === 'receive');
+    recTab.setAttribute('aria-selected', mode === 'receive' ? 'true' : 'false');
+    retTab.classList.toggle('active', mode === 'return');
+    retTab.setAttribute('aria-selected', mode === 'return' ? 'true' : 'false');
     selectAllEligible();
     renderChecklist();
   }
