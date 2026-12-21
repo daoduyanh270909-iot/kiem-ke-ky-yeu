@@ -1,0 +1,11 @@
+# Thay <TUNNEL_UUID> va ten mien cua ban cho phu hop.
+# Sau do them DNS route:
+#   cloudflared tunnel route dns <TEN_TUNNEL> kyyeu.example.com
+
+tunnel: <TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  - hostname: kyyeu.example.com
+    service: http://localhost:3000
+  - service: http_status:404

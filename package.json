@@ -1,0 +1,19 @@
+{
+  "name": "kiem-ke-ky-yeu",
+  "version": "1.0.0",
+  "description": "Web kiểm kê đồ kỷ yếu theo nhóm, xác nhận nhận/trả qua mã QR",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "smoke": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  }
+}

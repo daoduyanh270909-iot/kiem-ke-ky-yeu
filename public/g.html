@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xác nhận nhận / trả đồ kỷ yếu</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main class="container-narrow">
+    <div id="loading-box" class="leader-card" style="text-align: center;">
+      Đang tải thông tin nhóm...
+    </div>
+
+    <div id="error-box" class="leader-card hidden">
+      <div class="alert alert-danger" id="error-message" style="margin-bottom: 0;"></div>
+    </div>
+
+    <div id="app-content" class="hidden">
+      <section class="leader-card">
+        <div class="leader-event" id="leader-event-title">Kiểm kê đồ kỷ yếu</div>
+        <h1 class="leader-group-name" id="leader-group-name">Nhóm</h1>
+        <div class="group-leader" id="leader-summary"></div>
+        <div class="leader-items-note hidden" id="leader-items-note"></div>
+      </section>
+
+      <div id="feedback-box"></div>
+
+      <section class="tabs" role="tablist">
+        <button class="tab-btn active" id="tab-receive" type="button" role="tab">Xác nhận NHẬN</button>
+        <button class="tab-btn tab-return" id="tab-return" type="button" role="tab">Xác nhận TRẢ</button>
+      </section>
+
+      <section class="leader-card">
+        <div class="checklist-head">
+          <strong id="checklist-title">Chọn thành viên nhận đồ</strong>
+          <button class="btn btn-sm" id="btn-toggle-all" type="button">Bỏ chọn tất cả</button>
+        </div>
+        <div class="checklist" id="checklist"></div>
+      </section>
+
+      <section class="leader-card">
+        <div class="form-group">
+          <label class="form-label" for="confirmed-by">Người xác nhận (tên trưởng nhóm) *</label>
+          <input class="form-control" id="confirmed-by" maxlength="100" placeholder="Nhập họ tên của bạn">
+        </div>
+        <button class="btn btn-primary btn-lg" id="btn-submit" type="button">Xác nhận NHẬN đồ</button>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/group.js"></script>
+</body>
+</html>
