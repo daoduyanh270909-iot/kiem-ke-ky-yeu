@@ -586,6 +586,7 @@ function buildReportData() {
     }
 
     memberRows.push({
+      groupId: r.groupId,
       groupName: r.groupName,
       leaderName: r.leaderName || '',
       fullName: r.fullName,
@@ -1025,7 +1026,8 @@ router.get('/export.xlsx', async (_req, res, next) => {
         cell.border = thinBorder;
         cell.alignment = {
           vertical: 'middle',
-          horizontal: i === 0 || i === 4 || i === 6 || i === 8 ? 'center' : 'left',
+          horizontal: i === 0 || i === 1 || i === 4 || i === 6 || i === 8 ? 'center' : 'left',
+          wrapText: i === 1 || i === 2 || i === 5,
         };
         if (idx % 2 === 1) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
@@ -1036,22 +1038,80 @@ router.get('/export.xlsx', async (_req, res, next) => {
       });
     });
 
+    // Merge vertical cells with common values within each group (Nhóm, Trưởng nhóm, và thời gian/người xác nhận nếu giống nhau)
+    const groupBottomBorder = {
+      ...thinBorder,
+      bottom: { style: 'medium', color: { argb: 'FF94A3B8' } },
+    };
+
+    const mergeSameRun = (colIdx, startIdx, endIdx, keyFn, centerHoriz = false) => {
+      let runStart = startIdx;
+      while (runStart <= endIdx) {
+        const key = keyFn(memberRows[runStart]);
+        let runEnd = runStart;
+        while (runEnd + 1 <= endIdx && key && keyFn(memberRows[runEnd + 1]) === key) {
+          runEnd++;
+        }
+        if (runEnd > runStart) {
+          const r1 = runStart + 2;
+          const r2 = runEnd + 2;
+          wsDetail.mergeCells(r1, colIdx, r2, colIdx);
+          const topCell = wsDetail.getCell(r1, colIdx);
+          topCell.alignment = {
+            vertical: 'middle',
+            horizontal: centerHoriz ? 'center' : 'left',
+            wrapText: true,
+          };
+          topCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+        }
+        runStart = runEnd + 1;
+      }
+    };
+
+    let gStart = 0;
+    while (gStart < memberRows.length) {
+      const gid = memberRows[gStart].groupId;
+      let gEnd = gStart;
+      while (gEnd + 1 < memberRows.length && memberRows[gEnd + 1].groupId === gid) {
+        gEnd++;
+      }
+
+      // Merge Nhóm (col 2) & Trưởng nhóm (col 3) across the whole group
+      mergeSameRun(2, gStart, gEnd, () => String(gid), true);
+      mergeSameRun(3, gStart, gEnd, (m) => m.leaderName || '', true);
+
+      // Merge consecutive identical non-empty values within the group for receive/return columns
+      mergeSameRun(7, gStart, gEnd, (m) => m.receivedAt, true);
+      mergeSameRun(8, gStart, gEnd, (m) => m.receivedBy, false);
+      mergeSameRun(9, gStart, gEnd, (m) => m.returnedAt, true);
+      mergeSameRun(10, gStart, gEnd, (m) => m.returnedBy, false);
+
+      // Subtle group divider border on the bottom of the group's last row
+      const lastRow = wsDetail.getRow(gEnd + 2);
+      for (let c = 1; c <= detailHeaders.length; c++) {
+        const cell = lastRow.getCell(c);
+        cell.border = groupBottomBorder;
+      }
+
+      gStart = gEnd + 1;
+    }
+
     wsDetail.autoFilter = {
       from: { row: 1, column: 1 },
       to: { row: Math.max(1, memberRows.length + 1), column: detailHeaders.length },
     };
 
     wsDetail.columns = [
-      { width: 7 },
+      { width: 9 },
       { width: 16 },
+      { width: 22 },
+      { width: 24 },
+      { width: 15 },
+      { width: 24 },
       { width: 20 },
       { width: 24 },
-      { width: 14 },
+      { width: 20 },
       { width: 24 },
-      { width: 19 },
-      { width: 20 },
-      { width: 19 },
-      { width: 20 },
     ];
 
     const buffer = await wb.xlsx.writeBuffer();
