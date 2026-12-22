@@ -1,5 +1,6 @@
 import express from 'express';
 import QRCode from 'qrcode';
+import ExcelJS from 'exceljs';
 import {
   db,
   transaction,
@@ -30,6 +31,26 @@ function csvCell(val) {
     return `"${s.replace(/"/g, '""')}"`;
   }
   return s;
+}
+
+function csvRow(cells) {
+  return cells.map(csvCell).join(',');
+}
+
+function formatVnDateTime(val) {
+  if (!val) return '';
+  const iso = val.includes('T') ? val : `${val.replace(' ', 'T')}Z`;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(val);
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
 }
 
 function statusLabel(status) {
@@ -508,15 +529,19 @@ router.post('/import', (req, res) => {
   res.status(201).json({ groupsCreated, membersCreated, skippedLines });
 });
 
-// Export CSV
-router.get('/export.csv', (_req, res) => {
+function buildReportData() {
+  const settings = getSettings();
+  const stats = getStats();
   const rows = db
     .prepare(
       `
       SELECT
+        g.id AS groupId,
         g.name AS groupName,
         g.leader_name AS leaderName,
+        m.id AS memberId,
         m.full_name AS fullName,
+        m.note AS note,
         rec.created_at AS receivedAt,
         rec.confirmed_by AS receivedBy,
         ret.created_at AS returnedAt,
@@ -530,41 +555,515 @@ router.get('/export.csv', (_req, res) => {
     )
     .all();
 
-  const header = [
-    'Nhóm',
-    'Trưởng nhóm',
-    'Họ tên',
-    'Đã nhận lúc',
-    'Người xác nhận nhận',
-    'Đã trả lúc',
-    'Người xác nhận trả',
-    'Trạng thái',
-  ];
+  const groupMap = new Map();
+  const memberRows = [];
 
-  const csvLines = [header.map(csvCell).join(',')];
   for (const r of rows) {
-    if (!r.fullName) continue;
+    if (!groupMap.has(r.groupId)) {
+      groupMap.set(r.groupId, {
+        groupName: r.groupName,
+        leaderName: r.leaderName || '',
+        total: 0,
+        received: 0,
+        returned: 0,
+        holding: 0,
+        notReceived: 0,
+      });
+    }
+    if (!r.memberId) continue;
+
     const status = deriveStatus(Boolean(r.receivedAt), Boolean(r.returnedAt));
+    const gSummary = groupMap.get(r.groupId);
+    gSummary.total++;
+    if (status === 'returned') {
+      gSummary.received++;
+      gSummary.returned++;
+    } else if (status === 'holding') {
+      gSummary.received++;
+      gSummary.holding++;
+    } else {
+      gSummary.notReceived++;
+    }
+
+    memberRows.push({
+      groupName: r.groupName,
+      leaderName: r.leaderName || '',
+      fullName: r.fullName,
+      statusCode: status,
+      status: statusLabel(status),
+      note: r.note || '',
+      receivedAt: formatVnDateTime(r.receivedAt),
+      receivedBy: r.receivedBy || '',
+      returnedAt: formatVnDateTime(r.returnedAt),
+      returnedBy: r.returnedBy || '',
+    });
+  }
+
+  const totalMembers = Number(stats.totalMembers || 0);
+  const received = Number(stats.received || 0);
+  const returned = Number(stats.returned || 0);
+  const holding = Number(stats.holding || 0);
+  const notReceived = Number(stats.notReceived || 0);
+  const returnRate =
+    received > 0 ? `${Math.round((returned / received) * 100)}%` : '0%';
+  const exportedAt = formatVnDateTime(new Date().toISOString());
+
+  const groupRows = [];
+  let groupIdx = 0;
+  for (const g of groupMap.values()) {
+    groupIdx++;
+    let groupStatus = 'Chưa có thành viên';
+    if (g.total > 0) {
+      if (g.returned === g.total) {
+        groupStatus = 'Đã trả đủ';
+      } else if (g.holding > 0) {
+        groupStatus = `Còn ${g.holding} đang giữ`;
+      } else if (g.notReceived === g.total) {
+        groupStatus = 'Chưa nhận';
+      } else {
+        groupStatus = `Còn ${g.notReceived} chưa nhận`;
+      }
+    }
+    groupRows.push({
+      stt: groupIdx,
+      ...g,
+      groupStatus,
+    });
+  }
+
+  return {
+    settings,
+    exportedAt,
+    summary: { totalMembers, received, returned, holding, notReceived, returnRate },
+    groupRows,
+    memberRows,
+  };
+}
+
+// Export CSV
+router.get('/export.csv', (_req, res) => {
+  const { settings, exportedAt, summary, groupRows, memberRows } = buildReportData();
+
+  const csvLines = [];
+
+  // 1. Tiêu đề báo cáo
+  csvLines.push(csvRow(['BÁO CÁO KIỂM KÊ ĐỒ KỶ YẾU']));
+  csvLines.push(csvRow(['Sự kiện', settings.eventTitle || 'Kiểm kê đồ kỷ yếu']));
+  if (settings.itemsNote) {
+    csvLines.push(csvRow(['Bộ đồ gồm', settings.itemsNote]));
+  }
+  csvLines.push(csvRow(['Thời gian xuất', `${exportedAt} (GMT+7)`]));
+  csvLines.push('');
+
+  // 2. Tổng hợp chung
+  csvLines.push(csvRow(['1. TỔNG HỢP CHUNG']));
+  csvLines.push(
+    csvRow([
+      'Tổng số người',
+      'Đã nhận đồ',
+      'Đã trả đủ',
+      'Đang giữ (chưa trả)',
+      'Chưa nhận',
+      'Tỷ lệ hoàn trả',
+    ])
+  );
+  csvLines.push(
+    csvRow([
+      summary.totalMembers,
+      summary.received,
+      summary.returned,
+      summary.holding,
+      summary.notReceived,
+      summary.returnRate,
+    ])
+  );
+  csvLines.push('');
+
+  // 3. Tổng hợp theo nhóm
+  csvLines.push(csvRow(['2. TỔNG HỢP THEO NHÓM']));
+  csvLines.push(
+    csvRow([
+      'STT',
+      'Nhóm',
+      'Trưởng nhóm',
+      'Tổng số người',
+      'Đã nhận',
+      'Đã trả',
+      'Đang giữ (chưa trả)',
+      'Chưa nhận',
+      'Tình trạng nhóm',
+    ])
+  );
+
+  for (const g of groupRows) {
     csvLines.push(
-      [
-        r.groupName,
-        r.leaderName,
-        r.fullName,
-        r.receivedAt || '',
-        r.receivedBy || '',
-        r.returnedAt || '',
-        r.returnedBy || '',
-        statusLabel(status),
-      ]
-        .map(csvCell)
-        .join(',')
+      csvRow([
+        g.stt,
+        g.groupName,
+        g.leaderName,
+        g.total,
+        g.received,
+        g.returned,
+        g.holding,
+        g.notReceived,
+        g.groupStatus,
+      ])
     );
   }
+  csvLines.push(
+    csvRow([
+      '',
+      'TỔNG CỘNG',
+      '',
+      summary.totalMembers,
+      summary.received,
+      summary.returned,
+      summary.holding,
+      summary.notReceived,
+      '',
+    ])
+  );
+  csvLines.push('');
+
+  // 4. Danh sách chi tiết
+  csvLines.push(csvRow(['3. CHI TIẾT THEO THÀNH VIÊN']));
+  csvLines.push(
+    csvRow([
+      'STT',
+      'Nhóm',
+      'Trưởng nhóm',
+      'Họ tên',
+      'Trạng thái',
+      'Ghi chú',
+      'Đã nhận lúc',
+      'Người xác nhận nhận',
+      'Đã trả lúc',
+      'Người xác nhận trả',
+    ])
+  );
+
+  memberRows.forEach((m, idx) => {
+    csvLines.push(
+      csvRow([
+        idx + 1,
+        m.groupName,
+        m.leaderName,
+        m.fullName,
+        m.status,
+        m.note,
+        m.receivedAt,
+        m.receivedBy,
+        m.returnedAt,
+        m.returnedBy,
+      ])
+    );
+  });
 
   const csv = '\uFEFF' + csvLines.join('\r\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="kiem-ke-ky-yeu.csv"');
   res.send(csv);
+});
+
+// Export XLSX
+router.get('/export.xlsx', async (_req, res, next) => {
+  try {
+    const { settings, exportedAt, summary, groupRows, memberRows } = buildReportData();
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Kiểm kê đồ kỷ yếu';
+    wb.created = new Date();
+
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+      left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+      bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+      right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+    };
+
+    const headerStyle = {
+      font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } },
+      alignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
+      border: thinBorder,
+    };
+
+    const statusBadgeStyles = {
+      returned: {
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } },
+        font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FF166534' } },
+      },
+      holding: {
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } },
+        font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FF92400E' } },
+      },
+      not_received: {
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } },
+        font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FF475569' } },
+      },
+    };
+
+    // Sheet 1: Tổng hợp
+    const wsSummary = wb.addWorksheet('Tổng hợp', {
+      views: [{ showGridLines: true }],
+    });
+
+    wsSummary.mergeCells('A1:I1');
+    const titleCell = wsSummary.getCell('A1');
+    titleCell.value = 'BÁO CÁO KIỂM KÊ ĐỒ KỶ YẾU';
+    titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    wsSummary.getRow(1).height = 30;
+
+    let rIdx = 2;
+    const addMetaRow = (label, value) => {
+      const row = wsSummary.getRow(rIdx++);
+      row.getCell(1).value = label;
+      row.getCell(1).font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF334155' } };
+      wsSummary.mergeCells(row.number, 2, row.number, 9);
+      row.getCell(2).value = value;
+      row.getCell(2).font = { name: 'Arial', size: 10, color: { argb: 'FF0F172A' } };
+      row.height = 20;
+    };
+
+    addMetaRow('Sự kiện:', settings.eventTitle || 'Kiểm kê đồ kỷ yếu');
+    if (settings.itemsNote) {
+      addMetaRow('Bộ đồ gồm:', settings.itemsNote);
+    }
+    addMetaRow('Thời gian xuất:', `${exportedAt} (GMT+7)`);
+    rIdx++; // blank row
+
+    // 1. Tổng hợp chung
+    const sec1Title = wsSummary.getRow(rIdx++);
+    sec1Title.getCell(1).value = '1. TỔNG HỢP CHUNG';
+    sec1Title.getCell(1).font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+    sec1Title.height = 22;
+
+    const overallHeaders = [
+      'Tổng số người',
+      'Đã nhận đồ',
+      'Đã trả đủ',
+      'Đang giữ (chưa trả)',
+      'Chưa nhận',
+      'Tỷ lệ hoàn trả',
+    ];
+    const overallHeaderRow = wsSummary.getRow(rIdx++);
+    overallHeaderRow.height = 24;
+    overallHeaders.forEach((h, i) => {
+      const cell = overallHeaderRow.getCell(i + 1);
+      cell.value = h;
+      Object.assign(cell, headerStyle);
+    });
+
+    const overallValRow = wsSummary.getRow(rIdx++);
+    overallValRow.height = 24;
+    const overallVals = [
+      summary.totalMembers,
+      summary.received,
+      summary.returned,
+      summary.holding,
+      summary.notReceived,
+      summary.returnRate,
+    ];
+    overallVals.forEach((v, i) => {
+      const cell = overallValRow.getCell(i + 1);
+      cell.value = v;
+      cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = thinBorder;
+      if (i === 2) Object.assign(cell, { fill: statusBadgeStyles.returned.fill, font: { ...cell.font, color: statusBadgeStyles.returned.font.color } });
+      if (i === 3 && summary.holding > 0) Object.assign(cell, { fill: statusBadgeStyles.holding.fill, font: { ...cell.font, color: statusBadgeStyles.holding.font.color } });
+    });
+
+    rIdx++; // blank row
+
+    // 2. Tổng hợp theo nhóm
+    const sec2Title = wsSummary.getRow(rIdx++);
+    sec2Title.getCell(1).value = '2. TỔNG HỢP THEO NHÓM';
+    sec2Title.getCell(1).font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+    sec2Title.height = 22;
+
+    const groupHeaders = [
+      'STT',
+      'Nhóm',
+      'Trưởng nhóm',
+      'Tổng số người',
+      'Đã nhận',
+      'Đã trả',
+      'Đang giữ (chưa trả)',
+      'Chưa nhận',
+      'Tình trạng nhóm',
+    ];
+    const groupHeaderRow = wsSummary.getRow(rIdx++);
+    groupHeaderRow.height = 24;
+    groupHeaders.forEach((h, i) => {
+      const cell = groupHeaderRow.getCell(i + 1);
+      cell.value = h;
+      Object.assign(cell, headerStyle);
+    });
+
+    groupRows.forEach((g, idx) => {
+      const row = wsSummary.getRow(rIdx++);
+      row.height = 21;
+      const vals = [
+        g.stt,
+        g.groupName,
+        g.leaderName,
+        g.total,
+        g.received,
+        g.returned,
+        g.holding,
+        g.notReceived,
+        g.groupStatus,
+      ];
+      vals.forEach((v, i) => {
+        const cell = row.getCell(i + 1);
+        cell.value = v;
+        cell.font = { name: 'Arial', size: 10, color: { argb: 'FF0F172A' } };
+        cell.border = thinBorder;
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: i === 1 || i === 2 || i === 8 ? 'left' : 'center',
+        };
+        if (idx % 2 === 1) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        }
+        if (i === 8 && g.total > 0) {
+          const badge =
+            g.returned === g.total
+              ? statusBadgeStyles.returned
+              : g.holding > 0
+                ? statusBadgeStyles.holding
+                : statusBadgeStyles.not_received;
+          Object.assign(cell, badge);
+        }
+      });
+    });
+
+    const totalRow = wsSummary.getRow(rIdx++);
+    totalRow.height = 22;
+    const totalVals = [
+      '',
+      'TỔNG CỘNG',
+      '',
+      summary.totalMembers,
+      summary.received,
+      summary.returned,
+      summary.holding,
+      summary.notReceived,
+      '',
+    ];
+    totalVals.forEach((v, i) => {
+      const cell = totalRow.getCell(i + 1);
+      cell.value = v;
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      cell.border = thinBorder;
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: i === 1 ? 'left' : 'center',
+      };
+    });
+
+    wsSummary.columns = [
+      { width: 16 },
+      { width: 20 },
+      { width: 22 },
+      { width: 18 },
+      { width: 14 },
+      { width: 14 },
+      { width: 20 },
+      { width: 14 },
+      { width: 22 },
+    ];
+
+    // Sheet 2: Chi tiết thành viên
+    const wsDetail = wb.addWorksheet('Chi tiết thành viên', {
+      views: [{ state: 'frozen', ySplit: 1 }],
+    });
+
+    const detailHeaders = [
+      'STT',
+      'Nhóm',
+      'Trưởng nhóm',
+      'Họ tên',
+      'Trạng thái',
+      'Ghi chú',
+      'Đã nhận lúc',
+      'Người xác nhận nhận',
+      'Đã trả lúc',
+      'Người xác nhận trả',
+    ];
+    const detailHeaderRow = wsDetail.getRow(1);
+    detailHeaderRow.height = 26;
+    detailHeaders.forEach((h, i) => {
+      const cell = detailHeaderRow.getCell(i + 1);
+      cell.value = h;
+      Object.assign(cell, headerStyle);
+    });
+
+    memberRows.forEach((m, idx) => {
+      const row = wsDetail.getRow(idx + 2);
+      row.height = 20;
+      const vals = [
+        idx + 1,
+        m.groupName,
+        m.leaderName,
+        m.fullName,
+        m.status,
+        m.note,
+        m.receivedAt,
+        m.receivedBy,
+        m.returnedAt,
+        m.returnedBy,
+      ];
+      vals.forEach((v, i) => {
+        const cell = row.getCell(i + 1);
+        cell.value = v;
+        cell.font = { name: 'Arial', size: 10, color: { argb: 'FF0F172A' } };
+        cell.border = thinBorder;
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: i === 0 || i === 4 || i === 6 || i === 8 ? 'center' : 'left',
+        };
+        if (idx % 2 === 1) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        }
+        if (i === 4) {
+          Object.assign(cell, statusBadgeStyles[m.statusCode] || statusBadgeStyles.not_received);
+        }
+      });
+    });
+
+    wsDetail.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: Math.max(1, memberRows.length + 1), column: detailHeaders.length },
+    };
+
+    wsDetail.columns = [
+      { width: 7 },
+      { width: 16 },
+      { width: 20 },
+      { width: 24 },
+      { width: 14 },
+      { width: 24 },
+      { width: 19 },
+      { width: 20 },
+      { width: 19 },
+      { width: 20 },
+    ];
+
+    const buffer = await wb.xlsx.writeBuffer();
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader('Content-Disposition', 'attachment; filename="kiem-ke-ky-yeu.xlsx"');
+    res.send(Buffer.from(buffer));
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;
