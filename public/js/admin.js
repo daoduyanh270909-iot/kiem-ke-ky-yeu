@@ -101,6 +101,11 @@
     document.getElementById('stat-received').textContent = stats.received;
     document.getElementById('stat-holding').textContent = stats.holding;
     document.getElementById('stat-returned').textContent = stats.returned;
+    const exchanged = stats.exchanged || 0;
+    const exchangeCount = stats.exchangeCount || 0;
+    document.getElementById('stat-exchanged').textContent = exchanged;
+    document.getElementById('stat-exchanged-sub').textContent =
+      exchangeCount > 0 ? `${exchangeCount} lượt đổi đồ` : 'Chưa có đổi đồ';
 
     const rPct = pct(stats.received, stats.totalMembers);
     const tPct = pct(stats.returned, stats.totalMembers);

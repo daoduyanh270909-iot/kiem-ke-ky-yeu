@@ -126,7 +126,9 @@ export function getStats() {
         SUM(CASE WHEN rec.id IS NOT NULL THEN 1 ELSE 0 END) AS received,
         SUM(CASE WHEN ret.id IS NOT NULL THEN 1 ELSE 0 END) AS returned,
         SUM(CASE WHEN rec.id IS NOT NULL AND ret.id IS NULL THEN 1 ELSE 0 END) AS holding,
-        SUM(CASE WHEN rec.id IS NULL THEN 1 ELSE 0 END) AS notReceived
+        SUM(CASE WHEN rec.id IS NULL THEN 1 ELSE 0 END) AS notReceived,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM exchanges ex WHERE ex.member_id = m.id) THEN 1 ELSE 0 END) AS exchanged,
+        (SELECT COUNT(*) FROM exchanges) AS exchangeCount
       FROM members m
       LEFT JOIN transactions rec ON rec.member_id = m.id AND rec.type = 'receive'
       LEFT JOIN transactions ret ON ret.member_id = m.id AND ret.type = 'return'
@@ -140,6 +142,8 @@ export function getStats() {
     returned: row.returned || 0,
     holding: row.holding || 0,
     notReceived: row.notReceived || 0,
+    exchanged: row.exchanged || 0,
+    exchangeCount: row.exchangeCount || 0,
   };
 }
 
