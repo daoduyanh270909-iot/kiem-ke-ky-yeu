@@ -108,6 +108,20 @@
     document.getElementById('stat-exchanged').textContent = exchanged;
     document.getElementById('stat-exchanged-sub').textContent =
       exchangeCount > 0 ? `${exchangeCount} lượt đổi đồ` : 'Chưa có đổi đồ';
+    const exchangedNamesEl = document.getElementById('stat-exchanged-names');
+    const exchangedMembers = Array.isArray(stats.exchangedMembers) ? stats.exchangedMembers : [];
+    if (exchangedMembers.length > 0) {
+      exchangedNamesEl.innerHTML = exchangedMembers
+        .map(
+          (m) =>
+            `<span class="stat-name-pill ${m.receivedBack ? 'is-done' : ''}" title="${escapeHtml(m.groupName)}">${escapeHtml(m.fullName)} (${escapeHtml(m.groupName)})</span>`
+        )
+        .join('');
+      exchangedNamesEl.classList.remove('hidden');
+    } else {
+      exchangedNamesEl.innerHTML = '';
+      exchangedNamesEl.classList.add('hidden');
+    }
     document.getElementById('stat-exchange-received').textContent = exchangeReceived;
     document.getElementById('stat-exchange-received-sub').textContent =
       exchanged === 0

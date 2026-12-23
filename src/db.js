@@ -144,6 +144,30 @@ export function getStats() {
     )
     .get();
 
+  const exchangedMembers = db
+    .prepare(
+      `
+      SELECT DISTINCT
+        m.id,
+        m.full_name AS fullName,
+        g.name AS groupName,
+        CASE WHEN EXISTS (
+          SELECT 1 FROM exchanges ex2 WHERE ex2.member_id = m.id AND ex2.received_back_at IS NOT NULL
+        ) THEN 1 ELSE 0 END AS receivedBack
+      FROM exchanges ex
+      JOIN members m ON m.id = ex.member_id
+      JOIN groups g ON g.id = m.group_id
+      ORDER BY g.id ASC, m.id ASC
+    `
+    )
+    .all()
+    .map((r) => ({
+      id: r.id,
+      fullName: r.fullName,
+      groupName: r.groupName,
+      receivedBack: Boolean(r.receivedBack),
+    }));
+
   return {
     totalMembers: row.totalMembers || 0,
     received: row.received || 0,
@@ -153,6 +177,7 @@ export function getStats() {
     exchanged: row.exchanged || 0,
     exchangeReceived: row.exchangeReceived || 0,
     exchangeCount: row.exchangeCount || 0,
+    exchangedMembers,
   };
 }
 
