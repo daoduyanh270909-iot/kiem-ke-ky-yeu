@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=2">
 </head>
 <body>
   <header class="app-header">
@@ -53,9 +53,14 @@
         <div class="stat-sub" id="stat-returned-sub">0% tổng số</div>
       </div>
       <div class="stat-card stat-exchanged">
-        <div class="stat-label">Đã nhận lại (đổi đồ)</div>
+        <div class="stat-label">Số lượng đổi đồ</div>
         <div class="stat-value" id="stat-exchanged">0</div>
         <div class="stat-sub" id="stat-exchanged-sub">Chưa có đổi đồ</div>
+      </div>
+      <div class="stat-card stat-exchange-received">
+        <div class="stat-label">Đã nhận đồ sau khi đổi</div>
+        <div class="stat-value" id="stat-exchange-received">0</div>
+        <div class="stat-sub" id="stat-exchange-received-sub">Chưa có đổi đồ</div>
       </div>
     </section>
 
@@ -317,6 +322,6 @@
 
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="/js/admin.js"></script>
+  <script src="/js/admin.js?v=2"></script>
 </body>
 </html>

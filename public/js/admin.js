@@ -103,9 +103,18 @@
     document.getElementById('stat-returned').textContent = stats.returned;
     const exchanged = stats.exchanged || 0;
     const exchangeCount = stats.exchangeCount || 0;
+    const exchangeReceived = stats.exchangeReceived || 0;
+    const exchangePending = Math.max(0, exchanged - exchangeReceived);
     document.getElementById('stat-exchanged').textContent = exchanged;
     document.getElementById('stat-exchanged-sub').textContent =
       exchangeCount > 0 ? `${exchangeCount} lượt đổi đồ` : 'Chưa có đổi đồ';
+    document.getElementById('stat-exchange-received').textContent = exchangeReceived;
+    document.getElementById('stat-exchange-received-sub').textContent =
+      exchanged === 0
+        ? 'Chưa có đổi đồ'
+        : exchangePending > 0
+          ? `${exchangePending} đang chờ nhận lại`
+          : 'Đã nhận lại đủ';
 
     const rPct = pct(stats.received, stats.totalMembers);
     const tPct = pct(stats.returned, stats.totalMembers);
@@ -313,6 +322,11 @@
           buttons.push(
             `<button class="btn btn-sm btn-primary btn-success" type="button" data-maction="return" data-mid="${m.id}">Đã trả</button>`
           );
+          if ((m.exchangeCount || 0) > (m.exchangeReceivedCount || 0)) {
+            buttons.push(
+              `<button class="btn btn-sm btn-primary btn-receive" type="button" data-maction="exchange-received" data-mid="${m.id}">Nhận lại sau đổi</button>`
+            );
+          }
         }
 
         buttons.push(
@@ -851,6 +865,11 @@
           body: JSON.stringify({ type: 'return', confirmedBy: 'Admin' }),
         });
         toast(`Đã đánh dấu trả: ${member.fullName}`, 'success');
+      } else if (action === 'exchange-received') {
+        await api(`/api/admin/members/${memberId}/exchange-received`, {
+          method: 'POST',
+        });
+        toast(`Đã đánh dấu nhận lại đồ sau khi đổi: ${member.fullName}`, 'success');
       } else if (action === 'edit') {
         const nextName = prompt('Sửa họ tên thành viên:', member.fullName);
         if (nextName === null) return;

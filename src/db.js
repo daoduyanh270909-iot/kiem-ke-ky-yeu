@@ -70,11 +70,18 @@ db.exec(`
     member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
     note TEXT NOT NULL DEFAULT '',
     confirmed_by TEXT NOT NULL DEFAULT '',
+    received_back_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 
   CREATE INDEX IF NOT EXISTS idx_exchanges_member_id ON exchanges(member_id);
 `);
+
+try {
+  db.exec('ALTER TABLE exchanges ADD COLUMN received_back_at TEXT');
+} catch {
+  // column already exists
+}
 
 const insertSettingDefault = db.prepare(
   'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)'
@@ -128,6 +135,7 @@ export function getStats() {
         SUM(CASE WHEN rec.id IS NOT NULL AND ret.id IS NULL THEN 1 ELSE 0 END) AS holding,
         SUM(CASE WHEN rec.id IS NULL THEN 1 ELSE 0 END) AS notReceived,
         SUM(CASE WHEN EXISTS (SELECT 1 FROM exchanges ex WHERE ex.member_id = m.id) THEN 1 ELSE 0 END) AS exchanged,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM exchanges ex WHERE ex.member_id = m.id AND ex.received_back_at IS NOT NULL) THEN 1 ELSE 0 END) AS exchangeReceived,
         (SELECT COUNT(*) FROM exchanges) AS exchangeCount
       FROM members m
       LEFT JOIN transactions rec ON rec.member_id = m.id AND rec.type = 'receive'
@@ -143,6 +151,7 @@ export function getStats() {
     holding: row.holding || 0,
     notReceived: row.notReceived || 0,
     exchanged: row.exchanged || 0,
+    exchangeReceived: row.exchangeReceived || 0,
     exchangeCount: row.exchangeCount || 0,
   };
 }
@@ -163,7 +172,8 @@ export function getGroupMembersWithStatus(groupId) {
         ret.created_at AS returnedAt,
         ret.confirmed_by AS returnedBy,
         ret.source AS returnedSource,
-        (SELECT COUNT(*) FROM exchanges ex WHERE ex.member_id = m.id) AS exchangeCount
+        (SELECT COUNT(*) FROM exchanges ex WHERE ex.member_id = m.id) AS exchangeCount,
+        (SELECT COUNT(*) FROM exchanges ex WHERE ex.member_id = m.id AND ex.received_back_at IS NOT NULL) AS exchangeReceivedCount
       FROM members m
       LEFT JOIN transactions rec ON rec.member_id = m.id AND rec.type = 'receive'
       LEFT JOIN transactions ret ON ret.member_id = m.id AND ret.type = 'return'

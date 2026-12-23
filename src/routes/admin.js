@@ -466,6 +466,27 @@ router.post('/members/:id/transactions', (req, res) => {
   res.status(201).json({ ok: true, memberId, type });
 });
 
+// Mark exchange received back (admin)
+router.post('/members/:id/exchange-received', (req, res) => {
+  const memberId = parsePositiveInt(req.params.id);
+  if (!memberId) return res.status(400).json({ error: 'ID thành viên không hợp lệ' });
+
+  const member = db.prepare('SELECT id FROM members WHERE id = ?').get(memberId);
+  if (!member) return res.status(404).json({ error: 'Không tìm thấy thành viên' });
+
+  const info = db
+    .prepare(
+      'UPDATE exchanges SET received_back_at = CURRENT_TIMESTAMP WHERE member_id = ? AND received_back_at IS NULL'
+    )
+    .run(memberId);
+
+  if (info.changes === 0) {
+    return res.status(400).json({ error: 'Thành viên chưa có yêu cầu đổi đồ đang chờ nhận lại' });
+  }
+
+  res.json({ ok: true, memberId, updated: info.changes });
+});
+
 // Bulk import
 router.post('/import', (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text : '';

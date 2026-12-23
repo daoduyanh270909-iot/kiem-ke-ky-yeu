@@ -260,7 +260,7 @@ button, input, textarea, select {
 /* KPI Stats */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -289,6 +289,10 @@ button, input, textarea, select {
   border-top: 2px solid #6d28d9;
 }
 
+.stat-card.stat-exchange-received {
+  border-top: 2px solid #0284c7;
+}
+
 .stat-label {
   font-size: 0.82rem;
   color: var(--ink-2);
@@ -309,6 +313,7 @@ button, input, textarea, select {
 .stat-card.stat-holding .stat-value { color: var(--holding); }
 .stat-card.stat-returned .stat-value { color: var(--return); }
 .stat-card.stat-exchanged .stat-value { color: #6d28d9; }
+.stat-card.stat-exchange-received .stat-value { color: #0284c7; }
 
 .stat-sub {
   font-size: 0.8rem;
