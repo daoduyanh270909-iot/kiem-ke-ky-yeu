@@ -29,7 +29,7 @@
       return '';
     }
     if (member.status === 'not_received') return 'Chưa nhận đồ';
-    if (member.status === 'returned') return 'Đã trả';
+    if (member.status === 'returned') return mode === 'exchange' ? 'Đã trả đồ' : 'Đã trả';
     return '';
   }
 
@@ -71,9 +71,12 @@
     if (state.mode === 'receive') {
       btn.className = 'btn btn-primary btn-receive btn-lg';
       btn.textContent = count > 0 ? `Xác nhận NHẬN (${count} người)` : 'Xác nhận NHẬN đồ';
-    } else {
+    } else if (state.mode === 'return') {
       btn.className = 'btn btn-primary btn-success btn-lg';
       btn.textContent = count > 0 ? `Xác nhận TRẢ (${count} người)` : 'Xác nhận TRẢ đồ';
+    } else {
+      btn.className = 'btn btn-primary btn-exchange btn-lg';
+      btn.textContent = count > 0 ? `Xác nhận ĐỔI ĐỒ (${count} người)` : 'Xác nhận ĐỔI ĐỒ';
     }
     btn.disabled = count === 0 || !hasLeader;
   }
@@ -96,8 +99,13 @@
   function renderChecklist() {
     const list = document.getElementById('checklist');
     const title = document.getElementById('checklist-title');
-    title.textContent =
-      state.mode === 'receive' ? 'Chọn thành viên nhận đồ' : 'Chọn thành viên trả đồ';
+    if (state.mode === 'receive') {
+      title.textContent = 'Chọn thành viên nhận đồ';
+    } else if (state.mode === 'return') {
+      title.textContent = 'Chọn thành viên trả đồ';
+    } else {
+      title.textContent = 'Chọn thành viên đổi đồ';
+    }
 
     const members = state.data ? state.data.members : [];
     if (!members.length) {
@@ -113,8 +121,13 @@
         const eligible = isEligible(m, state.mode);
         const checked = eligible && state.selectedIds.has(m.id);
         const reason = disabledReason(m, state.mode);
+        const modeClass =
+          state.mode === 'return' ? 'is-return' : state.mode === 'exchange' ? 'is-exchange' : '';
+        const exchangeMeta =
+          state.mode === 'exchange' && m.exchangeCount > 0 ? `Đã đổi đồ (${m.exchangeCount} lần)` : '';
+        const subText = reason || exchangeMeta;
         return `
-          <label class="check-item ${eligible ? '' : 'disabled'} ${checked ? 'is-checked' : ''} ${state.mode === 'return' ? 'is-return' : ''}">
+          <label class="check-item ${eligible ? '' : 'disabled'} ${checked ? 'is-checked' : ''} ${modeClass}">
             <input
               type="checkbox"
               data-id="${m.id}"
@@ -123,7 +136,7 @@
             >
             <div class="check-info">
               <div class="check-name">${escapeHtml(m.fullName)}</div>
-              ${reason ? `<div class="check-reason">${escapeHtml(reason)}</div>` : ''}
+              ${subText ? `<div class="check-reason">${escapeHtml(subText)}</div>` : ''}
             </div>
             ${statusBadge(m.status)}
           </label>
@@ -163,7 +176,11 @@
     document.getElementById('confirmed-by-display').textContent =
       leaderName || 'Chưa đặt trưởng nhóm';
 
-    selectAllEligible();
+    if (state.mode === 'exchange') {
+      state.selectedIds.clear();
+    } else {
+      selectAllEligible();
+    }
     renderChecklist();
   }
 
@@ -200,16 +217,24 @@
     state.mode = mode;
     const recTab = document.getElementById('tab-receive');
     const retTab = document.getElementById('tab-return');
+    const exTab = document.getElementById('tab-exchange');
     recTab.classList.toggle('active', mode === 'receive');
     recTab.setAttribute('aria-selected', mode === 'receive' ? 'true' : 'false');
     retTab.classList.toggle('active', mode === 'return');
     retTab.setAttribute('aria-selected', mode === 'return' ? 'true' : 'false');
-    selectAllEligible();
+    exTab.classList.toggle('active', mode === 'exchange');
+    exTab.setAttribute('aria-selected', mode === 'exchange' ? 'true' : 'false');
+    if (mode === 'exchange') {
+      state.selectedIds.clear();
+    } else {
+      selectAllEligible();
+    }
     renderChecklist();
   }
 
   document.getElementById('tab-receive').addEventListener('click', () => switchTab('receive'));
   document.getElementById('tab-return').addEventListener('click', () => switchTab('return'));
+  document.getElementById('tab-exchange').addEventListener('click', () => switchTab('exchange'));
 
   document.getElementById('checklist').addEventListener('change', (e) => {
     const input = e.target;
@@ -266,7 +291,8 @@
         return;
       }
 
-      const actionLabel = state.mode === 'receive' ? 'NHẬN' : 'TRẢ';
+      const actionLabel =
+        state.mode === 'receive' ? 'NHẬN' : state.mode === 'return' ? 'TRẢ' : 'ĐỔI ĐỒ';
       let html = '';
       if (data.done && data.done.length) {
         html += `<div class="alert alert-success">Đã xác nhận <strong>${actionLabel}</strong> thành công cho <strong>${data.done.length}</strong> thành viên.</div>`;

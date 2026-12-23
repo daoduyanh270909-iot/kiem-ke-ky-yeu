@@ -64,6 +64,16 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_transactions_member_id ON transactions(member_id);
+
+  CREATE TABLE IF NOT EXISTS exchanges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    note TEXT NOT NULL DEFAULT '',
+    confirmed_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_exchanges_member_id ON exchanges(member_id);
 `);
 
 const insertSettingDefault = db.prepare(
@@ -148,7 +158,8 @@ export function getGroupMembersWithStatus(groupId) {
         rec.source AS receivedSource,
         ret.created_at AS returnedAt,
         ret.confirmed_by AS returnedBy,
-        ret.source AS returnedSource
+        ret.source AS returnedSource,
+        (SELECT COUNT(*) FROM exchanges ex WHERE ex.member_id = m.id) AS exchangeCount
       FROM members m
       LEFT JOIN transactions rec ON rec.member_id = m.id AND rec.type = 'receive'
       LEFT JOIN transactions ret ON ret.member_id = m.id AND ret.type = 'return'

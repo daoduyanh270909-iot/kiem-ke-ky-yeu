@@ -215,6 +215,10 @@ button, input, textarea, select {
   --btn-fill: var(--return);
 }
 
+.btn-exchange {
+  --btn-fill: var(--holding);
+}
+
 .btn-tonal {
   border-color: transparent;
   background: var(--surface-quiet);
@@ -1010,7 +1014,7 @@ tbody tr:hover {
 
 .tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   background: var(--surface-quiet);
   border: 1px solid var(--line);
@@ -1040,6 +1044,10 @@ tbody tr:hover {
 
 .tab-btn.active.tab-return {
   color: var(--return);
+}
+
+.tab-btn.active.tab-exchange {
+  color: var(--holding);
 }
 
 .checklist-head {
@@ -1083,6 +1091,12 @@ tbody tr:hover {
   border-left-color: var(--return);
 }
 
+.check-item.is-exchange.is-checked {
+  background: var(--holding-soft);
+  border-color: var(--holding-line);
+  border-left-color: var(--holding);
+}
+
 .check-item.disabled {
   opacity: 0.62;
   background: var(--paper);
@@ -1098,6 +1112,10 @@ tbody tr:hover {
 
 .check-item.is-return input[type="checkbox"] {
   accent-color: var(--return);
+}
+
+.check-item.is-exchange input[type="checkbox"] {
+  accent-color: var(--holding);
 }
 
 .check-info {

@@ -22,6 +22,8 @@ router.get('/g/:token', (req, res) => {
   const members = getGroupMembersWithStatus(group.id).map((m) => ({
     id: m.id,
     fullName: m.fullName,
+    note: m.note || '',
+    exchangeCount: Number(m.exchangeCount || 0),
     status: m.status,
     receivedAt: m.receivedAt,
     returnedAt: m.returnedAt,
@@ -46,9 +48,12 @@ router.post('/g/:token/confirm', (req, res) => {
 
   const body = req.body || {};
   const type = body.type;
-  if (type !== 'receive' && type !== 'return') {
+  if (type !== 'receive' && type !== 'return' && type !== 'exchange') {
     return res.status(400).json({ error: 'Loại xác nhận không hợp lệ' });
   }
+
+  const exchangeNote =
+    typeof body.note === 'string' ? body.note.trim().slice(0, 200) : '';
 
   const confirmedBy = (group.leaderName || '').trim();
   if (!confirmedBy) {
@@ -73,12 +78,16 @@ router.post('/g/:token/confirm', (req, res) => {
   }
 
   const findMemberInGroup = db.prepare(
-    'SELECT id, full_name AS fullName FROM members WHERE id = ? AND group_id = ?'
+    'SELECT id, full_name AS fullName, note FROM members WHERE id = ? AND group_id = ?'
   );
   const findTx = db.prepare('SELECT id FROM transactions WHERE member_id = ? AND type = ?');
   const insertTx = db.prepare(
     'INSERT INTO transactions (member_id, type, confirmed_by, source) VALUES (?, ?, ?, ?)'
   );
+  const insertExchange = db.prepare(
+    'INSERT INTO exchanges (member_id, note, confirmed_by) VALUES (?, ?, ?)'
+  );
+  const updateMemberNote = db.prepare('UPDATE members SET note = ? WHERE id = ?');
 
   const done = [];
   const skipped = [];
@@ -89,6 +98,34 @@ router.post('/g/:token/confirm', (req, res) => {
       const member = findMemberInGroup.get(memberId, group.id);
       if (!member) {
         rejected.push({ id: memberId, reason: 'Không thuộc nhóm này' });
+        continue;
+      }
+
+      if (type === 'exchange') {
+        const hasReceive = findTx.get(memberId, 'receive');
+        if (!hasReceive) {
+          rejected.push({
+            id: member.id,
+            fullName: member.fullName,
+            reason: 'Chưa nhận đồ',
+          });
+          continue;
+        }
+        const hasReturn = findTx.get(memberId, 'return');
+        if (hasReturn) {
+          rejected.push({
+            id: member.id,
+            fullName: member.fullName,
+            reason: 'Đã trả đồ',
+          });
+          continue;
+        }
+
+        insertExchange.run(memberId, exchangeNote, confirmedBy);
+        const tag = exchangeNote ? `Đổi đồ: ${exchangeNote}` : 'Đổi đồ';
+        const mergedNote = member.note ? `${member.note}; ${tag}` : tag;
+        updateMemberNote.run(mergedNote.slice(0, 300), memberId);
+        done.push({ id: member.id, fullName: member.fullName });
         continue;
       }
 
