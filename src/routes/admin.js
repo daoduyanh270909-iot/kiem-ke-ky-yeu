@@ -126,7 +126,8 @@ router.get('/groups', (req, res) => {
         g.created_at AS createdAt,
         COUNT(m.id) AS total,
         SUM(CASE WHEN rec.id IS NOT NULL THEN 1 ELSE 0 END) AS received,
-        SUM(CASE WHEN ret.id IS NOT NULL THEN 1 ELSE 0 END) AS returned
+        SUM(CASE WHEN ret.id IS NOT NULL THEN 1 ELSE 0 END) AS returned,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM exchanges ex WHERE ex.member_id = m.id) THEN 1 ELSE 0 END) AS exchanged
       FROM groups g
       LEFT JOIN members m ON m.group_id = g.id
       LEFT JOIN transactions rec ON rec.member_id = m.id AND rec.type = 'receive'
@@ -146,6 +147,7 @@ router.get('/groups', (req, res) => {
     total: r.total || 0,
     received: r.received || 0,
     returned: r.returned || 0,
+    exchanged: r.exchanged || 0,
   }));
 
   if (!q) {

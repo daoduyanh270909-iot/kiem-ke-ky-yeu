@@ -381,6 +381,10 @@ button, input, textarea, select {
   color: var(--return);
 }
 
+.progress-row-head .prog-val-exchange {
+  color: #6d28d9;
+}
+
 .progress-track {
   height: 6px;
   background: var(--surface-quiet);
@@ -396,6 +400,7 @@ button, input, textarea, select {
 
 .progress-fill.receive { background: var(--receive); }
 .progress-fill.return { background: var(--return); }
+.progress-fill.exchange { background: #6d28d9; }
 
 /* Toolbar */
 .toolbar {

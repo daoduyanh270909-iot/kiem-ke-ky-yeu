@@ -177,6 +177,7 @@
       .map((g) => {
         const recPct = pct(g.received, g.total);
         const retPct = pct(g.returned, g.total);
+        const exPct = pct(g.exchanged || 0, g.total);
         const leaderText = g.leaderName ? `Trưởng nhóm: ${escapeHtml(g.leaderName)}` : 'Chưa đặt trưởng nhóm';
 
         let matchesHtml = '';
@@ -221,6 +222,15 @@
                 </div>
                 <div class="progress-track">
                   <div class="progress-fill return" style="width: ${retPct}%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="progress-row-head">
+                  <span>Đổi đồ</span>
+                  <span class="prog-val-exchange">${g.exchanged || 0}/${g.total} · ${exPct}%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill exchange" style="width: ${exPct}%"></div>
                 </div>
               </div>
             </div>
